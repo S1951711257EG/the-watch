@@ -239,36 +239,105 @@ window.HUD = (function () {
     ctx.restore();
   }
 
+  const WORDS_N = ['ZERO','ONE','TWO','THREE','FOUR','FIVE','SIX','SEVEN','EIGHT','NINE'];
+  function wordN(n) { return WORDS_N[n] || String(n); }
+
+  function drawHouseGlyph(ctx, x, y, w, h, lit, lostTonight) {
+    ctx.fillStyle = lit ? '#f2a33c' : '#2a2724';
+    ctx.fillRect(x, y, w, h);
+    ctx.beginPath();
+    ctx.moveTo(x - w * 0.12, y + 1);
+    ctx.lineTo(x + w / 2, y - h * 0.45);
+    ctx.lineTo(x + w * 1.12, y + 1);
+    ctx.closePath(); ctx.fill();
+    if (lit) {
+      ctx.fillStyle = '#ffe9b8';
+      ctx.fillRect(x + w * 0.22, y + h * 0.34, w * 0.20, h * 0.34);
+      ctx.fillRect(x + w * 0.58, y + h * 0.34, w * 0.20, h * 0.34);
+    } else {
+      ctx.fillStyle = '#0a0806';
+      ctx.fillRect(x + w * 0.22, y + h * 0.34, w * 0.20, h * 0.34);
+      ctx.fillRect(x + w * 0.58, y + h * 0.34, w * 0.20, h * 0.34);
+    }
+    if (lostTonight) {
+      ctx.strokeStyle = '#c2452d';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(x - w * 0.12, y + h + 3);
+      ctx.lineTo(x + w * 1.12, y + h + 3);
+      ctx.stroke();
+    }
+  }
+
   function drawOutcome(ctx, o, t) {
     const w = W.w, h = W.h;
-    const a = Math.min(1, o.t / 700);
+    const a = Math.min(1, o.t / 500);
     ctx.save();
     ctx.globalAlpha = a;
-    ctx.fillStyle = 'rgba(3,5,10,0.42)';
+    ctx.fillStyle = 'rgba(3,5,10,0.86)';
     ctx.fillRect(0, 0, w, h);
-    const g = ctx.createLinearGradient(0, h * 0.16, 0, h * 0.74);
-    g.addColorStop(0, 'rgba(3,5,10,0)');
-    g.addColorStop(0.25, 'rgba(3,5,10,0.82)');
-    g.addColorStop(0.85, 'rgba(3,5,10,0.78)');
-    g.addColorStop(1, 'rgba(3,5,10,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, h * 0.16, w, h * 0.58);
     ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(232,184,119,0.9)';
+
+    ctx.fillStyle = 'rgba(232,184,119,0.92)';
     ctx.font = '600 ' + Math.round(w * 0.040) + 'px Georgia, serif';
-    ctx.fillText(o.title, w / 2, h * 0.315);
-    ctx.strokeStyle = 'rgba(232,184,119,0.35)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(w * 0.36, h * 0.345); ctx.lineTo(w * 0.64, h * 0.345); ctx.stroke();
-    ctx.fillStyle = 'rgba(226,232,240,0.88)';
-    ctx.font = '400 ' + Math.round(w * 0.038) + 'px Georgia, serif';
-    o.lines.forEach(function (line, i) {
-      ctx.fillText(line, w / 2, h * 0.405 + i * w * 0.072);
-    });
-    ctx.fillStyle = 'rgba(232,184,119,' + (0.35 + 0.25 * Math.sin(t * 0.004)).toFixed(2) + ')';
-    ctx.font = '600 ' + Math.round(w * 0.028) + 'px Georgia, serif';
-    ctx.fillText(o.prompt, w / 2, h * 0.625);
+    ctx.fillText(o.scope, w / 2, h * 0.145);
+
+    // the town: nine houses, the primary information
+    const n = 9, hw = w * 0.062, hh = w * 0.052, gap = w * 0.018;
+    const totalW = n * hw + (n - 1) * gap;
+    const x0 = (w - totalW) / 2;
+    const rowY = h * 0.235;
+    for (let i = 0; i < n; i++) {
+      const lit = !o.rows.length ? true : true;
+      const isLost = (function () {
+        let c = 0;
+        for (let k = 0; k < o.lostTotal; k++) c++;
+        return i >= (9 - o.lit) && i < (9 - o.lit) + o.lostTonight.length;
+      })();
+      const houseLit = i < o.lit;
+      drawHouseGlyph(ctx, x0 + i * (hw + gap), rowY, hw, hh, houseLit, isLost);
+    }
+
+    ctx.fillStyle = 'rgba(226,232,240,0.96)';
+    ctx.font = '600 ' + Math.round(w * 0.042) + 'px Georgia, serif';
+    ctx.fillText(wordN(o.lit) + ' HOUSES LIT', w / 2, h * 0.365);
+
+    ctx.fillStyle = 'rgba(226,232,240,0.66)';
+    ctx.font = '400 ' + Math.round(w * 0.030) + 'px Georgia, serif';
+    ctx.fillText(o.lostTotal + ' HOUSES LOST  ·  ' + o.stopped + ' RAIDERS STOPPED', w / 2, h * 0.405);
+
+    if (o.best) {
+      const bw = w * 0.24, bh = h * 0.030, bx = w / 2 - bw / 2, by = h * 0.435;
+      ctx.strokeStyle = 'rgba(232,184,119,0.7)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx, by, bw, bh);
+      ctx.fillStyle = 'rgba(232,184,119,0.9)';
+      ctx.font = '600 ' + Math.round(w * 0.022) + 'px Georgia, serif';
+      ctx.fillText('BEST YET ' + o.bestN, w / 2, by + bh * 0.7);
+    }
+
+    // end of run: one row per night
+    if (o.rows.length > 1) {
+      const rh = h * 0.030;
+      o.rows.forEach(function (row, r) {
+        const y = h * 0.50 + r * rh * 1.5;
+        ctx.textAlign = 'left';
+        ctx.fillStyle = 'rgba(226,232,240,0.5)';
+        ctx.font = '400 ' + Math.round(w * 0.022) + 'px Georgia, serif';
+        ctx.fillText('NIGHT ' + wordN(row.night), x0 - w * 0.20, y + rh * 0.8);
+        ctx.textAlign = 'center';
+        for (let i = 0; i < 9; i++) {
+          const lit = i < row.lit;
+          const lost = row.lost.indexOf(i) >= 0;
+          drawHouseGlyph(ctx, x0 + i * (hw * 0.7 + gap * 0.6), y, hw * 0.7, hh * 0.7, lit, lost);
+        }
+      });
+    }
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(242,163,60,' + (0.78 + 0.2 * Math.sin(t * 0.004)).toFixed(2) + ')';
+    ctx.font = '600 ' + Math.round(w * 0.030) + 'px Georgia, serif';
+    ctx.fillText(o.button, w / 2, h * 0.82);
     ctx.restore();
   }
 

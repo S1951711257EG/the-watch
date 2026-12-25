@@ -32,7 +32,10 @@
     G.fires = W.firePositions(cfg.raiders);
     G.intensity = 0;
     G.telegraph = 0;
-    G.killed = 0; G.lost = 0; G.clearT = 0; G.spawnT = 0; G.lostRun = false; G.spend = null;
+    G.killed = 0; G.lost = 0; G.clearT = 0; G.spawnT = 0;
+    G.tonightLost = [];
+    if (n === 1) { G.runLost = []; G.nightRows = []; }
+    HUD.S.bestLit = HUD.S.bestLit == null ? null : HUD.S.bestLit; G.lostRun = false; G.spend = null;
     G.spawnQ = [];
     for (let i = 0; i < cfg.raiders; i++) {
       G.spawnQ.push({ at: 0.4 + i * (0.85 + Math.random() * 0.5), fire: G.fires[i % G.fires.length] });
@@ -82,23 +85,27 @@
   }
 
   function nightLines() {
-    const cfg = CFG.nights[Math.min(G.night - 1, CFG.nights.length - 1)];
-    const spent = HUD.S.maxPowder - HUD.S.powder;
-    const lines = [];
-    if (G.lostRun) lines.push('They are inside the town.');
-    else if (G.lost === 0) lines.push('No house was lost.');
-    else if (G.lost === 1) lines.push('One house stands dark.');
-    else lines.push(G.lost + ' houses stand dark.');
-    lines.push(G.killed + ' of them fell on the pass.');
-    if (HUD.S.powder === 0) lines.push('The sill is empty.');
-    else if (HUD.S.powder === 1) lines.push('One cartridge left on the sill.');
-    else lines.push(HUD.S.powder + ' cartridges left on the sill.');
-    return { title: 'N I G H T   ' + ['', 'ONE', 'TWO', 'THREE', 'FOUR'][G.night], lines: lines,
-      prompt: (G.lostRun || G.night >= 4) ? 'TAP TO BEGIN AGAIN' : 'TAP TO TAKE UP THE WATCH', t: 0 };
+    const endOfRun = !!(G.lostRun || G.night >= 4);
+    const lit = Math.max(0, 9 - G.runLost.length);
+    const tonight = G.tonightLost.length;
+    return {
+      scope: 'NIGHT ' + ['', 'ONE', 'TWO', 'THREE', 'FOUR'][G.night],
+      lit: lit,
+      lostTonight: G.tonightLost.slice(),
+      lostTotal: G.runLost.length,
+      stopped: G.killed,
+      best: HUD.S.bestLit == null || lit > HUD.S.bestLit,
+      bestN: Math.max(lit, HUD.S.bestLit == null ? 0 : HUD.S.bestLit),
+      rows: G.nightRows.slice(),
+      button: endOfRun ? 'BEGIN AGAIN' : 'NEXT NIGHT',
+      t: 0
+    };
   }
 
   function endNight() {
     G.lostRun = G.lost >= CFG.loseAt;
+    G.nightRows.push({ night: G.night, lit: Math.max(0, 9 - G.runLost.length),
+      lost: G.tonightLost.slice(), stopped: G.killed });
     G.state = 'outcome';
     G.outcome = nightLines();
     HUD.S.outcome = G.outcome;
@@ -205,7 +212,13 @@
     if (G.state === 'wave' || G.state === 'telegraph') {
       E.update(dt / 1000, G.speed);
       E.S.events.forEach(function (ev) {
-        if (ev.type === 'burn') { G.lost++; HUD.swingBell(1); }
+        if (ev.type === 'burn') {
+          G.lost++;
+          const id = ev.house ? ev.house.id : null;
+          if (id != null && G.tonightLost.indexOf(id) < 0) G.tonightLost.push(id);
+          if (id != null && G.runLost.indexOf(id) < 0 && G.runLost.length < 9) G.runLost.push(id);
+          HUD.swingBell(1);
+        }
         if (ev.type === 'mine') HUD.swingBell(0.7);
       });
       E.S.events.length = 0;
@@ -227,8 +240,8 @@
     raiders: function (t) { E.drawRaiders(ctx, t); },
     defs: function (t) { E.drawDefs(ctx, t); },
     sill: function (t) { W.drawSill(ctx, t); },
-    powder: function (t) { HUD.drawPowder(ctx, t); },
-    bell: function (t) { HUD.drawBell(ctx, t); },
+    powder: function (t) { if (G.state !== 'outcome') HUD.drawPowder(ctx, t); },
+    bell: function (t) { if (G.state !== 'outcome') HUD.drawBell(ctx, t); },
     rifle: function (t) { W.drawRifle(ctx, t, A.st); },
     overlay: function (t) {
       if (G.state !== 'outcome' && G.state !== 'over') A.drawOverlay(ctx, t);
