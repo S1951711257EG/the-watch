@@ -1,25 +1,19 @@
 window.E = (function () {
   const C = CFG.col;
-  const B = (window.BAL && window.BAL.defenses) || null;
-  function D(t) { return (B && B[t]) || {}; }
   const S = { houses: [], raiders: [], defs: [], events: [] };
   let nextId = 1;
-
-  let burnt = {};   // house index -> true, carried across nights
 
   function reset() {
     S.houses = []; S.raiders = []; S.defs = []; S.events = [];
     const L = W.L;
-    const HB = (window.BAL && window.BAL.houses) || { count: 9, persistent: true };
-    const n = HB.count;
+    const n = 9;
     for (let i = 0; i < n; i++) {
       const x = L.w * (0.09 + i * 0.102);
       S.houses.push({
         id: i, x: x, y: L.townY + (i % 2) * L.h * 0.004,
         w: L.w * 0.098, h: L.h * 0.040 + (i % 3) * L.h * 0.004,
-        burn: 0, dead: false, lit: !(HB.persistent && burnt[i])
+        burn: 0, dead: false, lit: true
       });
-      if (HB.persistent && burnt[i]) { S.houses[i].burn = 1; }
     }
   }
 
@@ -34,24 +28,7 @@ window.E = (function () {
   }
 
   function addDef(site) {
-    const d = D(site.type);
-    S.defs.push({
-      type: site.type, x: W.L.px(site.x), y: W.L.py(site.y),
-      build: 0, active: false, used: false, t: 0, r: W.L.w * 0.10,
-      charges: d.charges == null ? 0 : d.charges,
-      slow: d.slow == null ? 0.42 : d.slow,
-      halfW: (d.band && d.band.halfW) || 0.16,
-      halfH: (d.band && d.band.halfH) || 0.030,
-      exposure: d.exposureSec == null ? 0.45 : d.exposureSec,
-      radius: d.radius == null ? 0.23 : d.radius,
-      triggerCount: d.triggerCount == null ? 2 : d.triggerCount,
-      lastChance: d.lastChanceH == null ? 0.03 : d.lastChanceH
-    });
-  }
-
-  function inBand(r, d) {
-    const dx = (r.x - d.x) / (W.L.w * d.halfW), dy = (r.y - d.y) / (W.L.h * d.halfH);
-    return dx * dx + dy * dy < 1;
+    S.defs.push({ type: site.type, x: W.L.px(site.x), y: W.L.py(site.y), build: 0, active: false, used: false, t: 0, r: W.L.w * 0.10 });
   }
 
   function killAllIn(x, y, rad, raiders) {
@@ -82,36 +59,21 @@ window.E = (function () {
       if (r.state === 'fall') { if (r.t > 1.1) S.raiders.splice(i, 1); continue; }
       if (r.state === 'gone') { if (r.t > 1.4) S.raiders.splice(i, 1); continue; }
       if (r.hitT > 0) r.hitT -= dt;
-      if (r.stagT > 0) { r.stagT -= dt; if (r.stagT <= 0) r.stag = 0; }
 
-      let mult = r.stag ? ((window.BAL && window.BAL.raider.staggerSlow) || 0.45) : 1;
+      let mult = r.stag ? 0.45 : 1;
       S.defs.forEach(function (d) {
         if (!d.active) return;
-        const inside = inBand(r, d);
+        const dx = (r.x - d.x) / (d.r * 1.6), dy = (r.y - d.y) / (d.r * 0.45);
+        const inside = dx * dx + dy * dy < 1;
         if (!inside) return;
-        if (d.type === 'trench') mult = Math.min(mult, d.slow);
-        if (d.type === 'stake' && d.charges > 0) {
+        if (d.type === 'trench') mult = Math.min(mult, 0.42);
+        if (d.type === 'stake') {
           r.exp = (r.exp || 0) + dt;
-          if (r.state === 'walk' && r.exp > d.exposure) {
-            r.state = 'fall'; r.t = 0; d.charges--;
-            S.events.push({ type: 'staked', d: d });
-          }
+          if (r.state === 'walk' && r.exp > 0.45) { r.state = 'fall'; r.t = 0; S.events.push({ type: 'staked' }); }
         }
-      });
-      // bell-mine: rings on a crowd, or on the last raider before the town line
-      S.defs.forEach(function (d) {
-        if (d.type !== 'mine' || !d.active || d.used) return;
-        const rad = W.L.w * d.radius;
-        let n = 0, close = false;
-        S.raiders.forEach(function (q) {
-          if (q.state !== 'walk') return;
-          const dx = q.x - d.x, dy = q.y - d.y;
-          if (dx * dx + dy * dy < rad * rad) n++;
-          if (q.y > W.L.townY - W.L.h * d.lastChance) close = true;
-        });
-        if (n >= d.triggerCount || close) {
+        if (d.type === 'mine' && !d.used) {
           d.used = true;
-          const k = killAllIn(d.x, d.y, rad, S.raiders);
+          const k = killAllIn(d.x, d.y, d.r * 1.6, S.raiders);
           S.events.push({ type: 'mine', x: d.x, y: d.y, kills: k });
         }
       });
@@ -126,16 +88,12 @@ window.E = (function () {
           const d = Math.abs(hs.x - r.x);
           if (d < bd) { bd = d; best = hs; }
         });
-        if (best) {
-          best.burn = 0.001; best.lit = false; burnt[best.id] = true;
-          S.events.push({ type: 'burn', house: best, x: best.x });
-        }
+        if (best) { best.burn = 0.001; best.lit = false; S.events.push({ type: 'burn', house: best, x: best.x }); }
         else S.events.push({ type: 'burn', house: null, x: r.x });
       }
     }
 
-    const burnMs = (window.BAL && window.BAL.houses && window.BAL.houses.burnMs) || 1800;
-    S.houses.forEach(function (hs) { if (hs.burn > 0 && hs.burn < 1) hs.burn = Math.min(1, hs.burn + dt * 1000 / burnMs); });
+    S.houses.forEach(function (hs) { if (hs.burn > 0 && hs.burn < 1) hs.burn = Math.min(1, hs.burn + dt * 0.55); });
   }
 
   function drawHouses(ctx, t) {
@@ -298,9 +256,6 @@ window.E = (function () {
     });
   }
 
-  function litCount() { return S.houses.filter(function (hs) { return hs.lit; }).length; }
-  function resetTown() { burnt = {}; }
-
-  return { S: S, reset: reset, resetTown: resetTown, litCount: litCount, spawnRaider: spawnRaider, addDef: addDef, update: update,
+  return { S: S, reset: reset, spawnRaider: spawnRaider, addDef: addDef, update: update,
     drawHouses: drawHouses, drawRaiders: drawRaiders, drawDefs: drawDefs };
 })();

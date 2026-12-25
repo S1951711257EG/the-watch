@@ -1,9 +1,9 @@
 (function () {
   const cv = document.getElementById('cv');
-  const ctx = cv.getContext('2d', { alpha: false });
+  const ctx = cv.getContext('2d', { alpha: true });
   let W0 = 0, H0 = 0, dpr = 1;
   const G = {
-    state: 'idle', t: 0, night: 0, clock: 0, telegraph: 0, clearT: 0, spend: null, lostRun: false,
+    state: 'idle', t: 0, night: 0, clock: 0, telegraph: 0, clearT: 0,
     fires: [], intensity: 0, spawnQ: [], spawnT: 0, killed: 0, lost: 0,
     outcome: null, nightStartPowder: 0, flash: 0, lastT: 0
   };
@@ -19,6 +19,7 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     W.resize(W0, H0, dpr);
     A.st.x = W.L.cx; A.st.y = W.L.py(0.52);
+    if (window.R3D && R3D.active) R3D.resize(W0, H0);
   }
 
   function startNight(n) {
@@ -33,17 +34,12 @@
     G.intensity = 0;
     G.telegraph = 0;
     G.killed = 0; G.lost = 0; G.clearT = 0; G.spawnT = 0;
-    G.tonightLost = [];
-    if (n === 1) { G.runLost = []; G.nightRows = []; }
-    HUD.S.bestLit = HUD.S.bestLit == null ? null : HUD.S.bestLit; G.lostRun = false; G.spend = null;
     G.spawnQ = [];
     for (let i = 0; i < cfg.raiders; i++) {
       G.spawnQ.push({ at: 0.4 + i * (0.85 + Math.random() * 0.5), fire: G.fires[i % G.fires.length] });
     }
     G.speed = cfg.speed;
-    G.state = (n === 1) ? 'gate' : 'telegraph';
-    G.teach = (n === 1);
-    G.teachStage = 'gate';
+    G.state = 'telegraph';
     HUD.swingBell(1);
     if (n === 1) HUD.S.hint = 1;
   }
@@ -69,55 +65,37 @@
 
   function buildSite(site) {
     if (!site) return;
-    const cost = CFG.costOf(site.type);
-    if (HUD.S.powder < cost) { G.flash = 1; return; }
-    const from = [];
-    for (let i = 0; i < cost; i++) {
-      const p = HUD.cartPos(HUD.S.powder - 1 - i, HUD.S.maxPowder);
-      from.push({ x: p.x, y: p.y });
+    if (HUD.S.powder < CFG.buildCost) { G.flash = 1; return; }
+    for (let i = 0; i < CFG.buildCost; i++) {
       HUD.S.powder--;
       HUD.S.spent.push({ t: 0 });
     }
     E.addDef(site);
-    // THE SPEND: the cartridges the player will never fire, crossing the screen
-    G.spend = { t: 0, cost: cost, type: site.type, from: from,
-      to: { x: W.L.px(site.x), y: W.L.py(site.y) } };
   }
 
   function nightLines() {
-    const endOfRun = !!(G.lostRun || G.night >= 4);
-    const lit = Math.max(0, 9 - G.runLost.length);
-    const tonight = G.tonightLost.length;
-    return {
-      scope: 'NIGHT ' + ['', 'ONE', 'TWO', 'THREE', 'FOUR'][G.night],
-      lit: lit,
-      lostTonight: G.tonightLost.slice(),
-      lostTotal: G.runLost.length,
-      stopped: G.killed,
-      best: HUD.S.bestLit == null || lit > HUD.S.bestLit,
-      bestN: Math.max(lit, HUD.S.bestLit == null ? 0 : HUD.S.bestLit),
-      rows: G.nightRows.slice(),
-      button: endOfRun ? 'BEGIN AGAIN' : 'NEXT NIGHT',
-      t: 0
-    };
+    const cfg = CFG.nights[Math.min(G.night - 1, CFG.nights.length - 1)];
+    const spent = HUD.S.maxPowder - HUD.S.powder;
+    const lines = [];
+    if (G.lost === 0) lines.push('No house was lost.');
+    else if (G.lost === 1) lines.push('One house stands dark.');
+    else lines.push(G.lost + ' houses stand dark.');
+    lines.push(G.killed + ' of them fell on the pass.');
+    if (HUD.S.powder === 0) lines.push('The sill is empty.');
+    else if (HUD.S.powder === 1) lines.push('One cartridge left on the sill.');
+    else lines.push(HUD.S.powder + ' cartridges left on the sill.');
+    return { title: 'N I G H T   ' + ['', 'ONE', 'TWO', 'THREE', 'FOUR'][G.night], lines: lines,
+      prompt: G.night >= 4 ? 'TAP TO BEGIN AGAIN' : 'TAP TO TAKE UP THE WATCH', t: 0 };
   }
 
   function endNight() {
-    G.lostRun = G.lost >= CFG.loseAt;
-    G.nightRows.push({ night: G.night, lit: Math.max(0, 9 - G.runLost.length),
-      lost: G.tonightLost.slice(), stopped: G.killed });
     G.state = 'outcome';
     G.outcome = nightLines();
     HUD.S.outcome = G.outcome;
   }
 
   function onShot(res) {
-    if (res && res.result === 'tap') {
-      if (G.teach) { G.teachHint = 1; return; }
-      return;
-    }
     if (!spendShot()) return;
-    if (res && res.result === 'kill') { G.teach = false; }
     G.flash = 1;
     HUD.S.hint = 0;
     if (res.target) {
@@ -125,7 +103,6 @@
         res.target.state = 'fall'; res.target.t = 0; G.killed++;
       } else if (res.result === 'graze' && res.target.state === 'walk') {
         res.target.stag = 1;
-        res.target.stagT = ((window.BAL && BAL.raider.staggerMs) || 6000) / 1000;
       }
     }
   }
@@ -143,14 +120,13 @@
       downAt = performance.now(); downX = x; downY = y;
       if (G.state === 'outcome') {
         if (G.outcome && G.outcome.t > 500) {
-          if (G.lostRun || G.night >= 4) { G.lostRun = false; G.state = 'over'; } else startNight(G.night + 1);
+          if (G.night >= 4) { G.state = 'over'; } else startNight(G.night + 1);
         }
         return;
       }
       if (G.state === 'over') { startNight(1); return; }
-      if (G.state === 'gate') { G.state = 'telegraph'; G.teachStage = 'play'; return; }
       if (G.state !== 'wave' && G.state !== 'telegraph') return;
-      if (HUD.S.powder <= 0) { G.flash = 1; G.emptyFlash = 1; return; }
+      if (HUD.S.powder <= 0) { G.flash = 1; return; }
       pendingSite = siteAt(x, y);
       if (pendingSite) {
         holdTimer = setTimeout(function () {
@@ -190,9 +166,6 @@
     if (HUD.S.hint > 0 && !A.st.exhaling) HUD.S.hint = Math.max(0, HUD.S.hint - dtReal / 9000);
     if (HUD.S.bell > 0) HUD.S.bell = Math.max(0, HUD.S.bell - dtReal / 900);
     if (G.flash > 0) G.flash = Math.max(0, G.flash - dtReal / 260);
-    if (G.emptyFlash > 0) G.emptyFlash = Math.max(0, G.emptyFlash - dtReal / 900);
-    if (G.teachHint > 0) G.teachHint = Math.max(0, G.teachHint - dtReal / 1200);
-    if (G.spend) { G.spend.t += dtReal; if (G.spend.t > 460) G.spend = null; }
 
     if (G.state === 'telegraph') {
       G.telegraph += dtReal;
@@ -212,13 +185,7 @@
     if (G.state === 'wave' || G.state === 'telegraph') {
       E.update(dt / 1000, G.speed);
       E.S.events.forEach(function (ev) {
-        if (ev.type === 'burn') {
-          G.lost++;
-          const id = ev.house ? ev.house.id : null;
-          if (id != null && G.tonightLost.indexOf(id) < 0) G.tonightLost.push(id);
-          if (id != null && G.runLost.indexOf(id) < 0 && G.runLost.length < 9) G.runLost.push(id);
-          HUD.swingBell(1);
-        }
+        if (ev.type === 'burn') { G.lost++; HUD.swingBell(1); }
         if (ev.type === 'mine') HUD.swingBell(0.7);
       });
       E.S.events.length = 0;
@@ -240,14 +207,11 @@
     raiders: function (t) { E.drawRaiders(ctx, t); },
     defs: function (t) { E.drawDefs(ctx, t); },
     sill: function (t) { W.drawSill(ctx, t); },
-    powder: function (t) { if (G.state !== 'outcome') HUD.drawPowder(ctx, t); },
-    bell: function (t) { if (G.state !== 'outcome') HUD.drawBell(ctx, t); },
+    powder: function (t) { HUD.drawPowder(ctx, t); },
+    bell: function (t) { HUD.drawBell(ctx, t); },
     rifle: function (t) { W.drawRifle(ctx, t, A.st); },
     overlay: function (t) {
       if (G.state !== 'outcome' && G.state !== 'over') A.drawOverlay(ctx, t);
-      if (G.teach && (G.state === 'gate' || G.state === 'telegraph' || G.state === 'wave')) HUD.drawTeach(ctx, t, G.teachStage);
-      if (G.emptyFlash > 0) HUD.drawEmpty(ctx, t, G.emptyFlash);
-      if (G.spend) HUD.drawSpend(ctx, G.spend, t);
     },
     nightLabel: function (t) { HUD.drawNightLabel(ctx, t, G.state === 'outcome' ? 0 : 0.9); },
     outcome: function (t) { if (G.state === 'outcome' && G.outcome) HUD.drawOutcome(ctx, G.outcome, t); }
@@ -255,9 +219,11 @@
 
   function render() {
     const t = G.clock;
-    W.drawBase(ctx);
+    const gl = !!(window.R3D && R3D.active);
+    if (gl) ctx.clearRect(0, 0, W0, H0); else W.drawBase(ctx);
     const order = (window.THEME && THEME.layers) || Object.keys(DRAW);
     for (let i = 0; i < order.length; i++) {
+      if (gl && R3D.owns(order[i])) continue;
       const fn = DRAW[order[i]];
       if (fn) fn(t);
     }
@@ -274,9 +240,9 @@
     G.lastT = ts;
     if (dt > 60) dt = 60;
     if (dt < 0) dt = 0;
-    if (window.PERF) PERF.frame(dt);
     step(dt);
     render();
+    if (window.R3D && R3D.active) R3D.frame(dt / 1000);
     requestAnimationFrame(frame);
   }
 

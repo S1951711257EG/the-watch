@@ -8,20 +8,25 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>THE WATCH</title>
 <link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{ "imports": {
+    "three": "./vendor/three/build/three.module.js",
+    "three/addons/": "./vendor/three/addons/"
+} }
+</script>
 </head>
 <body>
 <div id="stage">
   <canvas id="cv"></canvas>
 </div>
 <script src="js/theme.js"></script>
-<script src="js/balance.js"></script>
 <script src="js/config.js"></script>
 <script src="js/assets.js"></script>
 <script src="js/world.js"></script>
 <script src="js/entities.js"></script>
 <script src="js/aim.js"></script>
 <script src="js/hud.js"></script>
-<script src="js/perf.js"></script>
 <script src="js/game.js"></script>
+<script type="module" src="js/render/boot.js"></script>
 </body>
 </html>

@@ -33,12 +33,6 @@ window.A = (function () {
     if (!A.exhaling) return null;
     A.exhaling = false;
     const out = { result: 'none', lock: A.lock, target: A.target, x: A.x, y: A.y };
-    if (A.held < 260 && A.lock < CFG.lockGraze) {
-      A.held = 0; A.lock = 0; A.target = null; A.breath = 0;
-      A.shot = { t: 0, x: A.x, y: A.y, r: 'tap' };
-      A.lastResult = 'tap';
-      return { result: 'tap', lock: 0, target: null, x: A.x, y: A.y };
-    }
     if (A.breath <= 0.02) {
       A.gasp = 1;
       out.result = Math.random() < 0.22 ? 'graze' : 'miss';
@@ -110,13 +104,6 @@ window.A = (function () {
 
     if (A.shot) {
       const p = A.shot.t / 260;
-      if (A.shot.r === 'miss' || A.shot.r === 'tap') {
-        ctx.globalAlpha = (1 - p) * 0.7;
-        ctx.strokeStyle = 'rgba(150,170,190,0.9)';
-        ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.arc(A.shot.x, A.shot.y, W.w * (0.02 + 0.05 * p), 0, 6.283); ctx.stroke();
-        ctx.globalAlpha = 1;
-      }
       const mx = W.L.w * 0.34, my = L.sillY + h * 0.072;
       ctx.globalAlpha = 1 - p;
       ctx.strokeStyle = A.shot.r === 'kill' ? 'rgba(255,240,200,0.85)' : 'rgba(200,215,235,0.45)';
@@ -140,10 +127,6 @@ window.A = (function () {
     ctx.lineWidth = 1.2;
     if (!ART.sprite(ctx, 'reticle', cx, cy, rr * 3.4, rr * 3.4, retA)) {
     ctx.beginPath(); ctx.arc(cx, cy, rr, 0, 6.283); ctx.stroke();
-    if (A.lock >= CFG.lockGraze) {
-      ctx.fillStyle = A.lock >= CFG.lockKill ? 'rgba(255,225,180,0.95)' : 'rgba(240,200,120,0.7)';
-      ctx.beginPath(); ctx.arc(cx, cy, 2.2, 0, 6.283); ctx.fill();
-    }
     ctx.beginPath();
     ctx.moveTo(cx - rr - gap * 0.5, cy); ctx.lineTo(cx - gap * 0.35, cy);
     ctx.moveTo(cx + gap * 0.35, cy); ctx.lineTo(cx + rr + gap * 0.5, cy);

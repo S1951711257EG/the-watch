@@ -37,37 +37,6 @@ window.HUD = (function () {
     ctx.restore();
   }
 
-  function drawTeach(ctx, t, stage) {
-    const w = W.w, h = W.h;
-    const a = 0.55 + 0.25 * Math.sin(t * 0.003);
-    ctx.save();
-    ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(226,232,240,0.92)';
-    ctx.font = '400 ' + Math.round(w * 0.040) + 'px Georgia, serif';
-    const lines = stage === 'gate'
-      ? ['Hold anywhere on a raider.', 'Let the ring close.', 'Release to fire.']
-      : ['Hold on a raider, then let go.', 'A quick tap does nothing.'];
-    lines.forEach(function (ln, i) {
-      ctx.fillText(ln, w / 2, h * 0.375 + i * w * 0.060);
-    });
-    ctx.fillStyle = 'rgba(232,184,119,' + a.toFixed(2) + ')';
-    ctx.font = '600 ' + Math.round(w * 0.026) + 'px Georgia, serif';
-    ctx.fillText(stage === 'gate' ? 'TAP TO BEGIN' : 'ONE CARTRIDGE, ONE RAIDER', w / 2, h * 0.605);
-    ctx.restore();
-  }
-
-  function drawEmpty(ctx, t, v) {
-    if (v <= 0) return;
-    const w = W.w, h = W.h;
-    ctx.save();
-    ctx.globalAlpha = Math.min(1, v) * 0.9;
-    ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(226,104,63,0.95)';
-    ctx.font = '600 ' + Math.round(w * 0.034) + 'px Georgia, serif';
-    ctx.fillText('EMPTY', w / 2, h * 0.885);
-    ctx.restore();
-  }
-
   function drawPowder(ctx, t) {
     const L = W.L;
     const total = S.maxPowder;
@@ -77,13 +46,6 @@ window.HUD = (function () {
       const alive = i < S.powder;
       if (alive) {
         drawCart(ctx, p.x, p.y, s, 1);
-      } else if (!S.spent[total - 1 - i]) {
-        ctx.save();
-        ctx.globalAlpha = 0.18;
-        ctx.strokeStyle = 'rgba(232,184,119,0.8)';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(p.x - s * 0.5, p.y - s * 0.5, s, s * 1.1);
-        ctx.restore();
       } else {
         const sp = S.spent[total - 1 - i];
         if (sp) {
@@ -176,39 +138,10 @@ window.HUD = (function () {
         siteObject(ctx, site.type, x, y, u, 0.82);
       }
       const cs = W.w * 0.011;
-      const cost = CFG.costOf(site.type);
-      for (let i = 0; i < cost; i++) {
-        drawCart(ctx, x + (i - (cost - 1) / 2) * cs * 2.0, y + u * 0.34, cs, 0.6);
+      for (let i = 0; i < CFG.buildCost; i++) {
+        drawCart(ctx, x + (i - (CFG.buildCost - 1) / 2) * cs * 2.0, y + u * 0.34, cs, 0.6);
       }
     });
-  }
-
-  // THE SPEND. The powder the player will never fire leaves the sill and lands on the
-  // site. It must be the loudest thing on screen for a third of a second.
-  function drawSpend(ctx, sp, t) {
-    const p = Math.min(1, sp.t / 460);
-    const e = p * p * (3 - 2 * p);
-    const s = W.w * 0.030;
-    const cx = (sp.from[0] ? sp.from[0].x : W.w * 0.5 + (sp.to.x - W.w * 0.5) * e);
-    const cy = (sp.from[0] ? sp.from[0].y : W.h * 0.812);
-    for (let i = 0; i < sp.cost; i++) {
-      const a = sp.from[i] || { x: cx, y: cy };
-      const arc = -W.h * 0.10 * Math.sin(Math.PI * e);
-      const x = a.x + (sp.to.x - a.x) * e;
-      const y = a.y + (sp.to.y - a.y) * e + arc;
-      drawCart(ctx, x, y, s * (1 - 0.25 * e), 1);
-    }
-    if (p > 0.75) {
-      const k = (p - 0.75) / 0.25;
-      W.glow(ctx, sp.to.x, sp.to.y, W.w * 0.09 * k, 'rgba(232,184,119,0.55)', 1 - k);
-    }
-    // the sill's own flash, so the eye learns where the cost is paid
-    ctx.save();
-    ctx.globalAlpha = 0.5 * (1 - p);
-    ctx.fillStyle = 'rgba(232,184,119,0.10)';
-    const P = (window.THEME && THEME.layout.powder) || { x0: 0.315, span: 0.40, y: 0.812 };
-    ctx.fillRect(W.w * P.x0 - W.w * 0.05, W.h * P.y - W.h * 0.02, W.w * (P.span + 0.10), W.h * 0.05);
-    ctx.restore();
   }
 
   function drawNightLabel(ctx, t, alpha) {
@@ -239,110 +172,40 @@ window.HUD = (function () {
     ctx.restore();
   }
 
-  const WORDS_N = ['ZERO','ONE','TWO','THREE','FOUR','FIVE','SIX','SEVEN','EIGHT','NINE'];
-  function wordN(n) { return WORDS_N[n] || String(n); }
-
-  function drawHouseGlyph(ctx, x, y, w, h, lit, lostTonight) {
-    ctx.fillStyle = lit ? '#f2a33c' : '#2a2724';
-    ctx.fillRect(x, y, w, h);
-    ctx.beginPath();
-    ctx.moveTo(x - w * 0.12, y + 1);
-    ctx.lineTo(x + w / 2, y - h * 0.45);
-    ctx.lineTo(x + w * 1.12, y + 1);
-    ctx.closePath(); ctx.fill();
-    if (lit) {
-      ctx.fillStyle = '#ffe9b8';
-      ctx.fillRect(x + w * 0.22, y + h * 0.34, w * 0.20, h * 0.34);
-      ctx.fillRect(x + w * 0.58, y + h * 0.34, w * 0.20, h * 0.34);
-    } else {
-      ctx.fillStyle = '#0a0806';
-      ctx.fillRect(x + w * 0.22, y + h * 0.34, w * 0.20, h * 0.34);
-      ctx.fillRect(x + w * 0.58, y + h * 0.34, w * 0.20, h * 0.34);
-    }
-    if (lostTonight) {
-      ctx.strokeStyle = '#c2452d';
-      ctx.lineWidth = 3.2;
-      ctx.beginPath();
-      ctx.moveTo(x - w * 0.12, y + h + 3);
-      ctx.lineTo(x + w * 1.12, y + h + 3);
-      ctx.stroke();
-    }
-  }
-
   function drawOutcome(ctx, o, t) {
     const w = W.w, h = W.h;
-    const a = Math.min(1, o.t / 500);
+    const a = Math.min(1, o.t / 700);
     ctx.save();
     ctx.globalAlpha = a;
-    ctx.fillStyle = 'rgba(3,5,10,0.86)';
+    ctx.fillStyle = 'rgba(3,5,10,0.42)';
     ctx.fillRect(0, 0, w, h);
+    const g = ctx.createLinearGradient(0, h * 0.16, 0, h * 0.74);
+    g.addColorStop(0, 'rgba(3,5,10,0)');
+    g.addColorStop(0.25, 'rgba(3,5,10,0.82)');
+    g.addColorStop(0.85, 'rgba(3,5,10,0.78)');
+    g.addColorStop(1, 'rgba(3,5,10,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, h * 0.16, w, h * 0.58);
     ctx.textAlign = 'center';
-
-    ctx.fillStyle = 'rgba(232,184,119,0.92)';
+    ctx.fillStyle = 'rgba(232,184,119,0.9)';
     ctx.font = '600 ' + Math.round(w * 0.040) + 'px Georgia, serif';
-    ctx.fillText(o.scope, w / 2, h * 0.145);
-
-    // the town: nine houses, the primary information
-    const n = 9, hw = w * 0.062, hh = w * 0.052, gap = w * 0.018;
-    const totalW = n * hw + (n - 1) * gap;
-    const x0 = (w - totalW) / 2;
-    const rowY = h * 0.235;
-    for (let i = 0; i < n; i++) {
-      const lit = !o.rows.length ? true : true;
-      const isLost = (function () {
-        let c = 0;
-        for (let k = 0; k < o.lostTotal; k++) c++;
-        return i >= (9 - o.lit) && i < (9 - o.lit) + o.lostTonight.length;
-      })();
-      const houseLit = i < o.lit;
-      drawHouseGlyph(ctx, x0 + i * (hw + gap), rowY, hw, hh, houseLit, isLost);
-    }
-
-    ctx.fillStyle = 'rgba(226,232,240,0.96)';
-    ctx.font = '600 ' + Math.round(w * 0.042) + 'px Georgia, serif';
-    ctx.fillText(wordN(o.lit) + ' HOUSES LIT', w / 2, h * 0.365);
-
-    ctx.fillStyle = 'rgba(226,232,240,0.66)';
-    ctx.font = '400 ' + Math.round(w * 0.030) + 'px Georgia, serif';
-    ctx.fillText(o.lostTotal + ' HOUSES LOST  ·  ' + o.stopped + ' RAIDERS STOPPED', w / 2, h * 0.405);
-
-    if (o.best) {
-      const bw = w * 0.24, bh = h * 0.030, bx = w / 2 - bw / 2, by = h * 0.435;
-      ctx.strokeStyle = 'rgba(232,184,119,0.7)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(bx, by, bw, bh);
-      ctx.fillStyle = 'rgba(232,184,119,0.9)';
-      ctx.font = '600 ' + Math.round(w * 0.022) + 'px Georgia, serif';
-      ctx.fillText('BEST YET ' + o.bestN, w / 2, by + bh * 0.7);
-    }
-
-    // end of run: one row per night
-    if (o.rows.length > 1) {
-      const rh = h * 0.030;
-      o.rows.forEach(function (row, r) {
-        const y = h * 0.50 + r * rh * 1.5;
-        ctx.textAlign = 'left';
-        ctx.fillStyle = 'rgba(226,232,240,0.5)';
-        ctx.font = '400 ' + Math.round(w * 0.022) + 'px Georgia, serif';
-        ctx.fillText('NIGHT ' + wordN(row.night), x0 - w * 0.20, y + rh * 0.8);
-        ctx.textAlign = 'center';
-        for (let i = 0; i < 9; i++) {
-          const lit = i < row.lit;
-          const lost = row.lost.indexOf(i) >= 0;
-          drawHouseGlyph(ctx, x0 + i * (hw * 0.7 + gap * 0.6), y, hw * 0.7, hh * 0.7, lit, lost);
-        }
-      });
-    }
-
-    ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(242,163,60,' + (0.78 + 0.2 * Math.sin(t * 0.004)).toFixed(2) + ')';
-    ctx.font = '600 ' + Math.round(w * 0.030) + 'px Georgia, serif';
-    ctx.fillText(o.button, w / 2, h * 0.82);
+    ctx.fillText(o.title, w / 2, h * 0.315);
+    ctx.strokeStyle = 'rgba(232,184,119,0.35)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.36, h * 0.345); ctx.lineTo(w * 0.64, h * 0.345); ctx.stroke();
+    ctx.fillStyle = 'rgba(226,232,240,0.88)';
+    ctx.font = '400 ' + Math.round(w * 0.038) + 'px Georgia, serif';
+    o.lines.forEach(function (line, i) {
+      ctx.fillText(line, w / 2, h * 0.405 + i * w * 0.072);
+    });
+    ctx.fillStyle = 'rgba(232,184,119,' + (0.35 + 0.25 * Math.sin(t * 0.004)).toFixed(2) + ')';
+    ctx.font = '600 ' + Math.round(w * 0.028) + 'px Georgia, serif';
+    ctx.fillText(o.prompt, w / 2, h * 0.625);
     ctx.restore();
   }
 
-  return { S: S, drawTeach: drawTeach, drawEmpty: drawEmpty, setNight: setNight, setPowder: setPowder, swingBell: swingBell,
+  return { S: S, setNight: setNight, setPowder: setPowder, swingBell: swingBell,
     drawPowder: drawPowder, drawBell: drawBell, drawSites: drawSites,
-    drawNightLabel: drawNightLabel, drawHint: drawHint, drawOutcome: drawOutcome,
-    drawSpend: drawSpend, cartPos: cartPos };
+    drawNightLabel: drawNightLabel, drawHint: drawHint, drawOutcome: drawOutcome };
 })();

@@ -15,6 +15,11 @@ body{font-family:Georgia,'Times New Roman',serif;-webkit-user-select:none;user-s
 canvas{display:block;width:100%;height:100%;touch-action:none}
 
 </style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;background:#04060d;overflow:hidden;overscroll-behavior:none}
+body{font-family:Georgia,'Times New Roman',serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+#stage{position:fixed;inset:0;display:block}
+canvas{display:block;width:100%;height:100%;touch-action:none}
 </head>
 <body>
 <div id="stage">
@@ -93,120 +98,35 @@ window.THEME = {
 
 </script>
 <script>
-// THE WATCH - balance data. Every number the night economy runs on lives here.
-// Nothing in the engine may hardcode a cartridge, a raider, a cost or a band again.
-// docs/balance.md explains each figure and the evidence behind it.
-window.BAL = {
-  version: 'v1 2026-12-26',
-
-  // ---- the currency -------------------------------------------------------
-  // One cartridge = one shot. Cartridges are the only thing you spend, and the
-  // only thing a defense costs. There is no second resource.
-  cartridge: { shotCost: 1 },
-
-  // ---- the shot -----------------------------------------------------------
-  shot: {
-    killLock: 0.86,        // reticle lock needed for a kill
-    grazeLock: 0.55,       // reticle lock needed for a graze
-    breathMs: 2400,        // hold length that empties the lungs
-    regenMs: 1100,         // empty to full, off the trigger
-    pressBreath: 0.25,     // cannot start a hold below this
-    gaspGrazeP: 0.22,      // firing with empty lungs: graze chance, else miss
-    slowmo: 0.34           // world time while exhaling
-  },
-
-  // ---- the raider ---------------------------------------------------------
-  raider: {
-    hp: 1,
-    speedJitter: [0.85, 1.25],
-    laneJitter: 0.15,      // half-width of the lane band, fraction of screen width
-    staggerSlow: 0.45,     // a grazed raider's speed multiplier
-    staggerMs: 6000        // how long a graze holds them back
-  },
-
-  // ---- the town -----------------------------------------------------------
-  houses: {
-    count: 9,
-    burnsToLose: 3,        // a third house inside one night ends the watch
-    burnMs: 1800,          // a house burns down over this long
-    persistent: false      // a burnt house is rebuilt by morning; the night is what you lose
-  },
-
-  // ---- the defenses -------------------------------------------------------
-  // band: half-extents in fractions of viewport width / height.
-  // charges: how many raiders it can stop before it is spent. 0 = never spent.
-  defenses: {
-    stake: {
-      cost: 2, charges: 4, exposureSec: 0.45,
-      band: { halfW: 0.175, halfH: 0.032 },
-      label: 'stake line'
-    },
-    trench: {
-      cost: 2, charges: 0, slow: 0.25,
-      band: { halfW: 0.240, halfH: 0.070 },
-      label: 'trench'
-    },
-    mine: {
-      cost: 3, charges: 1,
-      radius: 0.340,        // blast radius, fraction of viewport width
-      triggerCount: 3,      // rings when this many raiders are inside
-      lastChanceH: 0.030,   // or when one raider is this close to the town line
-      label: 'bell-mine'
-    }
-  },
-
-  // ---- the nights ---------------------------------------------------------
-  // cartridges: powder on the sill at the bell.
-  // raiders: how many come up the pass.
-  // gapSec: seconds between spawns [min, max].
-  // speed: fraction of screen height per second.
+window.CFG = {
+  buildCost: 2,
+  breathMs: 2400,
+  slow: 0.34,
+  lockKill: 0.86,
+  lockGraze: 0.55,
   nights: [
-    { n: 1, cartridges: 8, raiders: 5, gapSec: [1.20, 1.60], speed: 0.028,
-      note: 'a scouting party, sparse and slow: enough powder to shoot them all twice' },
-    { n: 2, cartridges: 9, raiders: 10, gapSec: [1.00, 1.40], speed: 0.036,
-      note: 'one more raider than cartridge: shooting alone starts to leak a house' },
-    { n: 3, cartridges: 11, raiders: 11, gapSec: [0.85, 1.15], speed: 0.040,
-      note: 'one cartridge, one raider, and they come quicker: a graze is a lost house' },
-    { n: 4, cartridges: 14, raiders: 13, gapSec: [0.55, 0.80], speed: 0.046,
-      note: 'the whole tribe at once: the wave is shorter than the powder, so the powder has to become walls' }
-  ]
-};
-
-</script>
-<script>
-// Night economy comes from js/balance.js. This file only adapts it for the engine.
-window.CFG = (function () {
-  const B = window.BAL;
-  const nights = B.nights.map(function (n) {
-    return { cart: n.cartridges, raiders: n.raiders, speed: n.speed, gap0: n.gapSec[0], gap1: n.gapSec[1], note: n.note };
-  });
-  const sites = (window.THEME ? THEME.layout.sites : [
+    { cart: 8, raiders: 5, speed: 0.034 },
+    { cart: 7, raiders: 8, speed: 0.038 },
+    { cart: 7, raiders: 11, speed: 0.042 },
+    { cart: 6, raiders: 14, speed: 0.046 }
+  ],
+  sites: (window.THEME ? THEME.layout.sites : [
     { id: 's1', type: 'stake', x: 0.315, y: 0.612 },
     { id: 's2', type: 'trench', x: 0.450, y: 0.644 },
     { id: 's3', type: 'mine', x: 0.565, y: 0.612 },
     { id: 's4', type: 'stake', x: 0.700, y: 0.644 }
-  ]);
-  return {
-    buildCost: B.defenses.stake.cost,
-    loseAt: B.houses.burnsToLose,
-    costOf: function (type) { return (B.defenses[type] && B.defenses[type].cost) || 2; },
-    breathMs: B.shot.breathMs,
-    slow: B.shot.slowmo,
-    lockKill: B.shot.killLock,
-    lockGraze: B.shot.grazeLock,
-    nights: nights,
-    sites: sites,
-    col: (window.THEME ? THEME.palette : {
-      sky0: '#03050b', sky1: '#081426', sky2: '#0d1d33',
-      ridgeFar: '#081120', ridgeMid: '#0a1526', ridgeNear: '#0c1a2c',
-      ground0: '#091223', ground1: '#050a14',
-      tree: '#03060b', raider: '#04060a',
-      fire: '#ffb15a', ember: '#ff8a3c', warm: '#f0a94a',
-      gold: '#e8b877', cold: '#8fb8da', red: '#e2683f',
-      sill: '#03050a'
-    })
-  };
-})();
+  ]),
+
+  col: (window.THEME ? THEME.palette : {
+    sky0: '#03050b', sky1: '#081426', sky2: '#0d1d33',
+    ridgeFar: '#081120', ridgeMid: '#0a1526', ridgeNear: '#0c1a2c',
+    ground0: '#091223', ground1: '#050a14',
+    tree: '#03060b', raider: '#04060a',
+    fire: '#ffb15a', ember: '#ff8a3c', warm: '#f0a94a',
+    gold: '#e8b877', cold: '#8fb8da', red: '#e2683f',
+    sill: '#03050a'
+  })
+};
 
 </script>
 <script>
@@ -573,26 +493,20 @@ window.W = (function () {
 <script>
 window.E = (function () {
   const C = CFG.col;
-  const B = (window.BAL && window.BAL.defenses) || null;
-  function D(t) { return (B && B[t]) || {}; }
   const S = { houses: [], raiders: [], defs: [], events: [] };
   let nextId = 1;
-
-  let burnt = {};   // house index -> true, carried across nights
 
   function reset() {
     S.houses = []; S.raiders = []; S.defs = []; S.events = [];
     const L = W.L;
-    const HB = (window.BAL && window.BAL.houses) || { count: 9, persistent: true };
-    const n = HB.count;
+    const n = 9;
     for (let i = 0; i < n; i++) {
       const x = L.w * (0.09 + i * 0.102);
       S.houses.push({
         id: i, x: x, y: L.townY + (i % 2) * L.h * 0.004,
         w: L.w * 0.098, h: L.h * 0.040 + (i % 3) * L.h * 0.004,
-        burn: 0, dead: false, lit: !(HB.persistent && burnt[i])
+        burn: 0, dead: false, lit: true
       });
-      if (HB.persistent && burnt[i]) { S.houses[i].burn = 1; }
     }
   }
 
@@ -607,24 +521,7 @@ window.E = (function () {
   }
 
   function addDef(site) {
-    const d = D(site.type);
-    S.defs.push({
-      type: site.type, x: W.L.px(site.x), y: W.L.py(site.y),
-      build: 0, active: false, used: false, t: 0, r: W.L.w * 0.10,
-      charges: d.charges == null ? 0 : d.charges,
-      slow: d.slow == null ? 0.42 : d.slow,
-      halfW: (d.band && d.band.halfW) || 0.16,
-      halfH: (d.band && d.band.halfH) || 0.030,
-      exposure: d.exposureSec == null ? 0.45 : d.exposureSec,
-      radius: d.radius == null ? 0.23 : d.radius,
-      triggerCount: d.triggerCount == null ? 2 : d.triggerCount,
-      lastChance: d.lastChanceH == null ? 0.03 : d.lastChanceH
-    });
-  }
-
-  function inBand(r, d) {
-    const dx = (r.x - d.x) / (W.L.w * d.halfW), dy = (r.y - d.y) / (W.L.h * d.halfH);
-    return dx * dx + dy * dy < 1;
+    S.defs.push({ type: site.type, x: W.L.px(site.x), y: W.L.py(site.y), build: 0, active: false, used: false, t: 0, r: W.L.w * 0.10 });
   }
 
   function killAllIn(x, y, rad, raiders) {
@@ -655,36 +552,21 @@ window.E = (function () {
       if (r.state === 'fall') { if (r.t > 1.1) S.raiders.splice(i, 1); continue; }
       if (r.state === 'gone') { if (r.t > 1.4) S.raiders.splice(i, 1); continue; }
       if (r.hitT > 0) r.hitT -= dt;
-      if (r.stagT > 0) { r.stagT -= dt; if (r.stagT <= 0) r.stag = 0; }
 
-      let mult = r.stag ? ((window.BAL && window.BAL.raider.staggerSlow) || 0.45) : 1;
+      let mult = r.stag ? 0.45 : 1;
       S.defs.forEach(function (d) {
         if (!d.active) return;
-        const inside = inBand(r, d);
+        const dx = (r.x - d.x) / (d.r * 1.6), dy = (r.y - d.y) / (d.r * 0.45);
+        const inside = dx * dx + dy * dy < 1;
         if (!inside) return;
-        if (d.type === 'trench') mult = Math.min(mult, d.slow);
-        if (d.type === 'stake' && d.charges > 0) {
+        if (d.type === 'trench') mult = Math.min(mult, 0.42);
+        if (d.type === 'stake') {
           r.exp = (r.exp || 0) + dt;
-          if (r.state === 'walk' && r.exp > d.exposure) {
-            r.state = 'fall'; r.t = 0; d.charges--;
-            S.events.push({ type: 'staked', d: d });
-          }
+          if (r.state === 'walk' && r.exp > 0.45) { r.state = 'fall'; r.t = 0; S.events.push({ type: 'staked' }); }
         }
-      });
-      // bell-mine: rings on a crowd, or on the last raider before the town line
-      S.defs.forEach(function (d) {
-        if (d.type !== 'mine' || !d.active || d.used) return;
-        const rad = W.L.w * d.radius;
-        let n = 0, close = false;
-        S.raiders.forEach(function (q) {
-          if (q.state !== 'walk') return;
-          const dx = q.x - d.x, dy = q.y - d.y;
-          if (dx * dx + dy * dy < rad * rad) n++;
-          if (q.y > W.L.townY - W.L.h * d.lastChance) close = true;
-        });
-        if (n >= d.triggerCount || close) {
+        if (d.type === 'mine' && !d.used) {
           d.used = true;
-          const k = killAllIn(d.x, d.y, rad, S.raiders);
+          const k = killAllIn(d.x, d.y, d.r * 1.6, S.raiders);
           S.events.push({ type: 'mine', x: d.x, y: d.y, kills: k });
         }
       });
@@ -699,16 +581,12 @@ window.E = (function () {
           const d = Math.abs(hs.x - r.x);
           if (d < bd) { bd = d; best = hs; }
         });
-        if (best) {
-          best.burn = 0.001; best.lit = false; burnt[best.id] = true;
-          S.events.push({ type: 'burn', house: best, x: best.x });
-        }
+        if (best) { best.burn = 0.001; best.lit = false; S.events.push({ type: 'burn', house: best, x: best.x }); }
         else S.events.push({ type: 'burn', house: null, x: r.x });
       }
     }
 
-    const burnMs = (window.BAL && window.BAL.houses && window.BAL.houses.burnMs) || 1800;
-    S.houses.forEach(function (hs) { if (hs.burn > 0 && hs.burn < 1) hs.burn = Math.min(1, hs.burn + dt * 1000 / burnMs); });
+    S.houses.forEach(function (hs) { if (hs.burn > 0 && hs.burn < 1) hs.burn = Math.min(1, hs.burn + dt * 0.55); });
   }
 
   function drawHouses(ctx, t) {
@@ -871,10 +749,7 @@ window.E = (function () {
     });
   }
 
-  function litCount() { return S.houses.filter(function (hs) { return hs.lit; }).length; }
-  function resetTown() { burnt = {}; }
-
-  return { S: S, reset: reset, resetTown: resetTown, litCount: litCount, spawnRaider: spawnRaider, addDef: addDef, update: update,
+  return { S: S, reset: reset, spawnRaider: spawnRaider, addDef: addDef, update: update,
     drawHouses: drawHouses, drawRaiders: drawRaiders, drawDefs: drawDefs };
 })();
 
@@ -1174,39 +1049,10 @@ window.HUD = (function () {
         siteObject(ctx, site.type, x, y, u, 0.82);
       }
       const cs = W.w * 0.011;
-      const cost = CFG.costOf(site.type);
-      for (let i = 0; i < cost; i++) {
-        drawCart(ctx, x + (i - (cost - 1) / 2) * cs * 2.0, y + u * 0.34, cs, 0.6);
+      for (let i = 0; i < CFG.buildCost; i++) {
+        drawCart(ctx, x + (i - (CFG.buildCost - 1) / 2) * cs * 2.0, y + u * 0.34, cs, 0.6);
       }
     });
-  }
-
-  // THE SPEND. The powder the player will never fire leaves the sill and lands on the
-  // site. It must be the loudest thing on screen for a third of a second.
-  function drawSpend(ctx, sp, t) {
-    const p = Math.min(1, sp.t / 460);
-    const e = p * p * (3 - 2 * p);
-    const s = W.w * 0.030;
-    const cx = (sp.from[0] ? sp.from[0].x : W.w * 0.5 + (sp.to.x - W.w * 0.5) * e);
-    const cy = (sp.from[0] ? sp.from[0].y : W.h * 0.812);
-    for (let i = 0; i < sp.cost; i++) {
-      const a = sp.from[i] || { x: cx, y: cy };
-      const arc = -W.h * 0.10 * Math.sin(Math.PI * e);
-      const x = a.x + (sp.to.x - a.x) * e;
-      const y = a.y + (sp.to.y - a.y) * e + arc;
-      drawCart(ctx, x, y, s * (1 - 0.25 * e), 1);
-    }
-    if (p > 0.75) {
-      const k = (p - 0.75) / 0.25;
-      W.glow(ctx, sp.to.x, sp.to.y, W.w * 0.09 * k, 'rgba(232,184,119,0.55)', 1 - k);
-    }
-    // the sill's own flash, so the eye learns where the cost is paid
-    ctx.save();
-    ctx.globalAlpha = 0.5 * (1 - p);
-    ctx.fillStyle = 'rgba(232,184,119,0.10)';
-    const P = (window.THEME && THEME.layout.powder) || { x0: 0.315, span: 0.40, y: 0.812 };
-    ctx.fillRect(W.w * P.x0 - W.w * 0.05, W.h * P.y - W.h * 0.02, W.w * (P.span + 0.10), W.h * 0.05);
-    ctx.restore();
   }
 
   function drawNightLabel(ctx, t, alpha) {
@@ -1272,8 +1118,7 @@ window.HUD = (function () {
 
   return { S: S, setNight: setNight, setPowder: setPowder, swingBell: swingBell,
     drawPowder: drawPowder, drawBell: drawBell, drawSites: drawSites,
-    drawNightLabel: drawNightLabel, drawHint: drawHint, drawOutcome: drawOutcome,
-    drawSpend: drawSpend, cartPos: cartPos };
+    drawNightLabel: drawNightLabel, drawHint: drawHint, drawOutcome: drawOutcome };
 })();
 
 </script>
@@ -1283,7 +1128,7 @@ window.HUD = (function () {
   const ctx = cv.getContext('2d', { alpha: false });
   let W0 = 0, H0 = 0, dpr = 1;
   const G = {
-    state: 'idle', t: 0, night: 0, clock: 0, telegraph: 0, clearT: 0, spend: null, lostRun: false,
+    state: 'idle', t: 0, night: 0, clock: 0, telegraph: 0, clearT: 0,
     fires: [], intensity: 0, spawnQ: [], spawnT: 0, killed: 0, lost: 0,
     outcome: null, nightStartPowder: 0, flash: 0, lastT: 0
   };
@@ -1312,7 +1157,7 @@ window.HUD = (function () {
     G.fires = W.firePositions(cfg.raiders);
     G.intensity = 0;
     G.telegraph = 0;
-    G.killed = 0; G.lost = 0; G.clearT = 0; G.spawnT = 0; G.lostRun = false; G.spend = null;
+    G.killed = 0; G.lost = 0; G.clearT = 0; G.spawnT = 0;
     G.spawnQ = [];
     for (let i = 0; i < cfg.raiders; i++) {
       G.spawnQ.push({ at: 0.4 + i * (0.85 + Math.random() * 0.5), fire: G.fires[i % G.fires.length] });
@@ -1344,27 +1189,19 @@ window.HUD = (function () {
 
   function buildSite(site) {
     if (!site) return;
-    const cost = CFG.costOf(site.type);
-    if (HUD.S.powder < cost) { G.flash = 1; return; }
-    const from = [];
-    for (let i = 0; i < cost; i++) {
-      const p = HUD.cartPos(HUD.S.powder - 1 - i, HUD.S.maxPowder);
-      from.push({ x: p.x, y: p.y });
+    if (HUD.S.powder < CFG.buildCost) { G.flash = 1; return; }
+    for (let i = 0; i < CFG.buildCost; i++) {
       HUD.S.powder--;
       HUD.S.spent.push({ t: 0 });
     }
     E.addDef(site);
-    // THE SPEND: the cartridges the player will never fire, crossing the screen
-    G.spend = { t: 0, cost: cost, type: site.type, from: from,
-      to: { x: W.L.px(site.x), y: W.L.py(site.y) } };
   }
 
   function nightLines() {
     const cfg = CFG.nights[Math.min(G.night - 1, CFG.nights.length - 1)];
     const spent = HUD.S.maxPowder - HUD.S.powder;
     const lines = [];
-    if (G.lostRun) lines.push('They are inside the town.');
-    else if (G.lost === 0) lines.push('No house was lost.');
+    if (G.lost === 0) lines.push('No house was lost.');
     else if (G.lost === 1) lines.push('One house stands dark.');
     else lines.push(G.lost + ' houses stand dark.');
     lines.push(G.killed + ' of them fell on the pass.');
@@ -1372,11 +1209,10 @@ window.HUD = (function () {
     else if (HUD.S.powder === 1) lines.push('One cartridge left on the sill.');
     else lines.push(HUD.S.powder + ' cartridges left on the sill.');
     return { title: 'N I G H T   ' + ['', 'ONE', 'TWO', 'THREE', 'FOUR'][G.night], lines: lines,
-      prompt: (G.lostRun || G.night >= 4) ? 'TAP TO BEGIN AGAIN' : 'TAP TO TAKE UP THE WATCH', t: 0 };
+      prompt: G.night >= 4 ? 'TAP TO BEGIN AGAIN' : 'TAP TO TAKE UP THE WATCH', t: 0 };
   }
 
   function endNight() {
-    G.lostRun = G.lost >= CFG.loseAt;
     G.state = 'outcome';
     G.outcome = nightLines();
     HUD.S.outcome = G.outcome;
@@ -1391,7 +1227,6 @@ window.HUD = (function () {
         res.target.state = 'fall'; res.target.t = 0; G.killed++;
       } else if (res.result === 'graze' && res.target.state === 'walk') {
         res.target.stag = 1;
-        res.target.stagT = ((window.BAL && BAL.raider.staggerMs) || 6000) / 1000;
       }
     }
   }
@@ -1409,7 +1244,7 @@ window.HUD = (function () {
       downAt = performance.now(); downX = x; downY = y;
       if (G.state === 'outcome') {
         if (G.outcome && G.outcome.t > 500) {
-          if (G.lostRun || G.night >= 4) { G.lostRun = false; G.state = 'over'; } else startNight(G.night + 1);
+          if (G.night >= 4) { G.state = 'over'; } else startNight(G.night + 1);
         }
         return;
       }
@@ -1455,7 +1290,6 @@ window.HUD = (function () {
     if (HUD.S.hint > 0 && !A.st.exhaling) HUD.S.hint = Math.max(0, HUD.S.hint - dtReal / 9000);
     if (HUD.S.bell > 0) HUD.S.bell = Math.max(0, HUD.S.bell - dtReal / 900);
     if (G.flash > 0) G.flash = Math.max(0, G.flash - dtReal / 260);
-    if (G.spend) { G.spend.t += dtReal; if (G.spend.t > 460) G.spend = null; }
 
     if (G.state === 'telegraph') {
       G.telegraph += dtReal;
@@ -1502,7 +1336,6 @@ window.HUD = (function () {
     rifle: function (t) { W.drawRifle(ctx, t, A.st); },
     overlay: function (t) {
       if (G.state !== 'outcome' && G.state !== 'over') A.drawOverlay(ctx, t);
-      if (G.spend) HUD.drawSpend(ctx, G.spend, t);
     },
     nightLabel: function (t) { HUD.drawNightLabel(ctx, t, G.state === 'outcome' ? 0 : 0.9); },
     outcome: function (t) { if (G.state === 'outcome' && G.outcome) HUD.drawOutcome(ctx, G.outcome, t); }
