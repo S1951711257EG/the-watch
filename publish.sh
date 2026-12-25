@@ -2,7 +2,8 @@
 # push the built game to GitHub Pages and verify the live URL
 set -e
 TOKEN_FILE=/home/sandbox/.vault/github-token-2ddc96/password
-REPO=ahmed-m-elgammal/the-watch
+REPO=S1951711257EG/the-watch
+SITE=https://s1951711257eg.github.io/the-watch/
 TOKEN=$(cat "$TOKEN_FILE")
 AUTH="Authorization: Basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
 

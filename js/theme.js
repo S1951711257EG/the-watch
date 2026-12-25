@@ -24,7 +24,14 @@ window.THEME = {
   camera: { fov: 20, height: 10, horizon: 0.372, townLine: 0.655, treeline: 0.375, sillLine: 0.768, near: 0.05, far: 4000 },
   // which pack the model slots resolve against, and which camera frame is active
   pack: 'assets/models.json',
-  cameraMode: 'ridge',   // 'ridge' (our framing) or 'iso' (the comparison frame)
+  // camera states: each night opens on the ridge, then pulls back and up into the iso view
+  // as the first fires light. The camera lane drives the transition; this is only the config.
+  cameraMode: 'iso',
+  cameraStates: {
+    ridge: { fov: 20, height: 10, horizon: 0.372, distance: 0, pitchDown: 0.0447 },
+    iso:   { fov: 32, height: 26, horizon: 0.30, distance: 42, yaw: 0.78, pitchDown: 0.62 }
+  },
+  intro: { from: 'ridge', to: 'iso', durationMs: 2600, startAt: 'firstFire' },
 
   // injected render modules; delete a path to fall back to the inline default
   modules: { world: '', light: '', post: '', camera: '' },
