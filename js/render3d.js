@@ -346,20 +346,36 @@ function resize(w, h) {
 // trees 1 instanced, town ~27, sill/rifle/carts 14, raiders <=24 sprites,
 // fires <=16 sprites, post = 1 bloom chain (half-res) + 1 composite.
 // Point lights are capped at 4; everything else is an additive sprite.
-const tmpV = new THREE.Vector3();
+const MOD = { world: null, light: null, post: null, camera: null };
 
-function frame(G, A, E, HUD, t, dt) {
-  window.__fcount = (window.__fcount || 0) + 1;
-  if (!W3.ready) return;
-  const { camera, scene, renderer } = W3;
-  const W = window.W, L = W.L;
-  const w = W.w, h = W.h;
+function buildState(G, A, E, HUD, t, dt) {
+  const W = window.W;
+  const L = W.L;
+  const raiders = E.S.raiders.map((r) => ({ x: r.x, y: r.y, state: r.state, t: r.t, stag: r.stag }));
+  const houses = E.S.houses.map((h) => ({ x: h.x, y: h.y, w: h.w, h: h.h, burn: h.burn, dead: h.burn >= 1 }));
+  const sites = CFG.sites.map((site) => {
+    const def = E.S.defs.find((d) => d.x === L.px(site.x) && d.y === L.py(site.y));
+    return { x: site.x, y: site.y, type: site.type, built: !!def, active: !!(def && def.active), build: def ? def.build : 0 };
+  });
+  return {
+    t, dt,
+    screen: { w: W.w, h: W.h, dpr: window.devicePixelRatio || 1 },
+    phase: G.state, night: G.night, intensity: G.intensity,
+    powder: HUD.S.powder, powderMax: HUD.S.maxPowder, bell: HUD.S.bell,
+    fires: G.fires.map((f) => ({ x: f.x / W.w, y: f.y / W.h })),
+    raiders, houses, sites,
+    exhale: { active: A.st.exhaling, breath: A.st.breath, lock: A.st.lock },
+    shot: A.st.shot ? { t: A.st.shot.t, result: A.st.shot.r } : null
+  };
+}
 
-  // raiders
+function updateWorldDefault(state) {
+  const W = window.W, L = W.L, w = state.screen.w, h = state.screen.h;
+  const t = state.t;
   const walkers = [];
   for (let i = 0; i < W3.raiders.length; i++) W3.raiders[i].visible = false;
   let si = 0;
-  E.S.raiders.forEach((r) => {
+  state.raiders.forEach((r) => {
     if (si >= W3.raiders.length) return;
     const sp = W3.raiders[si++];
     const p = groundAt(r.x / w, r.y / h);
@@ -371,107 +387,114 @@ function frame(G, A, E, HUD, t, dt) {
     if (r.state === 'walk') walkers.push({ r, p });
   });
 
-  // torches: the LIGHT_CAP nearest to the town get a real light, the rest are sprites
-  walkers.sort((a, b) => b.p.z - a.p.z);
-  for (let i = 0; i < W3.torches.length; i++) {
-    const l = W3.torches[i], wk = walkers[i];
-    if (!wk) { l.intensity = 0; continue; }
-    l.position.set(wk.p.x + 0.4, 1.9, wk.p.z);
-    l.intensity = 5.5;
-  }
-
-  // fires along the treeline
   for (let i = 0; i < W3.fires.length; i++) W3.fires[i].visible = false;
-  G.fires.forEach((f, i) => {
+  state.fires.forEach((f, i) => {
     if (i >= W3.fires.length) return;
     const sp = W3.fires[i];
-    const p = new THREE.Vector3((f.x / w - 0.5) * 620, 1.2, -300);
     const fl = 0.8 + 0.2 * Math.sin(t * 0.006 + i * 2.1);
-    sp.position.set(p.x, 0.9, p.z);
+    sp.position.set((f.x - 0.5) * 620, 1.2, -300);
     sp.scale.set(3.2 * fl, 3.2 * fl, 1);
-    sp.material.opacity = Math.min(1, G.intensity) * (0.55 + 0.45 * fl);
+    sp.material.opacity = Math.min(1, state.intensity) * (0.55 + 0.45 * fl);
     sp.visible = true;
   });
 
-  // sites: unbuilt glow cold, built draw their mesh
   for (let i = 0; i < W3.sites.length; i++) W3.sites[i].visible = false;
-  CFG.sites.forEach((site, i) => {
-    const built = E.S.defs.some((d) => d.x === L.px(site.x) && d.y === L.py(site.y));
+  state.sites.forEach((site, i) => {
     const p = groundAt(site.x, site.y);
     if (!p) return;
-    if (built) {
-      const def = E.S.defs.find((d) => d.x === L.px(site.x) && d.y === L.py(site.y));
+    if (site.built) {
       const key = 'd' + i;
       let g = W3.defGroups.find((x) => x.userData.key === key);
       if (!g) { g = W3.defMesh(site.type); g.userData.key = key; }
       g.visible = true;
       g.position.set(p.x, 0, p.z);
-      g.scale.setScalar(def && def.active ? 1 : 0.6);
+      g.scale.setScalar(site.active ? 1 : 0.6);
       return;
     }
-    if (i < W3.sites.length) {
-      const sp = W3.sites[i];
-      const pulse = 0.5 + 0.5 * Math.sin(t * 0.0028 + site.x * 5);
-      sp.position.set(p.x, 0.7, p.z);
-      sp.scale.set(2.4, 1.6, 1);
-      sp.material.opacity = 0.25 + 0.25 * pulse;
-      sp.visible = true;
-    }
+    const sp = W3.sites[i];
+    if (!sp) return;
+    const pulse = 0.5 + 0.5 * Math.sin(t * 0.0028 + site.x * 5);
+    sp.position.set(p.x, 0.7, p.z);
+    sp.scale.set(2.4, 1.6, 1);
+    sp.material.opacity = 0.25 + 0.25 * pulse;
+    sp.visible = true;
   });
 
-  // houses: window light follows the burn state
-  E.S.houses.forEach((hs, i) => {
+  state.houses.forEach((hs, i) => {
     const H = W3.houses[i];
     if (!H) return;
     const p = groundAt(hs.x / w, hs.y / h);
     if (!p) return;
     H.group.position.set(p.x, 0, p.z);
-    const dead = hs.burn >= 1;
-    const lit = !dead && hs.burn === 0;
-    H.wins.forEach((m) => {
-      m.visible = lit;
-      m.material = m.material;
-    });
-    if (hs.burn > 0 && hs.burn < 1) {
-      H.group.children[0].material.color.setHex(0x2a1008);
-    } else if (dead) {
-      H.group.children[0].material.color.setHex(0x04060b);
-    }
+    const lit = !hs.dead && hs.burn === 0;
+    H.wins.forEach((m) => { m.visible = lit; });
+    if (hs.burn > 0 && hs.burn < 1) H.group.children[0].material.color.setHex(0x2a1008);
+    else if (hs.dead) H.group.children[0].material.color.setHex(0x04060b);
   });
 
-  // powder on the sill
-  const powder = HUD.S.powder;
-  W3.carts.forEach((c, i) => { c.visible = i < powder; });
-  W3.bell.rotation.z = Math.sin(t * 0.02) * 0.10 * (HUD.S.bell || 0);
-
-  // camera life: slow sway, settle on exhale, kick on the shot
-  const ex = A.st.exhaling ? 1 : 0;
-  const exT = ex * (1 - A.st.breath);
-  const sway = 0.012;
-  camera.position.x = Math.sin(t * 0.00042) * sway * 3 + Math.sin(t * 0.0011) * sway;
-  camera.position.y = CAM.height + Math.sin(t * 0.00061) * 0.05 - exT * 0.04;
-  camera.position.z = -exT * 0.35;
-  const kick = A.st.shot ? Math.max(0, 1 - A.st.shot.t / 260) : 0;
-  camera.rotation.x = -pitch + Math.sin(t * 0.00037) * 0.003 + kick * 0.012;
-  camera.rotation.y = Math.sin(t * 0.00029) * 0.004;
-  const targetFov = CAM.fov - exT * 6;
-  camera.fov += (targetFov - camera.fov) * Math.min(1, dt / 90);
-  camera.updateProjectionMatrix();
-
-  // exhale pushes the film: vignette closes, grain coarsens, colour drains
-  const P = W3.post;
-  if (P) {
-    P.vignette.darkness = 0.70 + exT * 0.22;
-    P.noise.blendMode.opacity.value = 0.22 + exT * 0.30;
-    P.hueSat.saturation = -0.35 * exT;
-    P.bloom.intensity = 0.9 + exT * 0.25;
-    P.chroma.offset.set(0.0009 + exT * 0.0022, 0.0009 + exT * 0.0022);
-  }
-
-  scene.fog.density = 0.0085 + exT * 0.0015;
-  W3.composer.render(dt / 1000);
+  W3.carts.forEach((c, i) => { c.visible = i < state.powder; });
+  W3.bell.rotation.z = Math.sin(t * 0.02) * 0.10 * (state.bell || 0);
+  return walkers;
 }
 
-export { W3, build, resize, groundAt, tex, frame };
-window.RENDER3D = { W3, build, resize, groundAt, tex, frame };
-window.RENDER3D = { W3, build, resize, groundAt, tex };
+function updateLightsDefault(state, walkers) {
+  const list = (walkers || []).slice().sort((a, b) => b.p.z - a.p.z);
+  for (let i = 0; i < W3.torches.length; i++) {
+    const l = W3.torches[i], wk = list[i];
+    if (!wk) { l.intensity = 0; continue; }
+    l.position.set(wk.p.x + 0.4, 1.9, wk.p.z);
+    l.intensity = (window.THEME && THEME.lights && THEME.lights.torchIntensity) || 5.5;
+  }
+}
+
+function updateCameraDefault(state) {
+  const { camera } = W3;
+  const exT = state.exhale.active ? (1 - state.exhale.breath) : 0;
+  const t = state.t;
+  const kick = state.shot ? Math.max(0, 1 - state.shot.t / 260) : 0;
+  camera.position.x = Math.sin(t * 0.00042) * 0.036 + Math.sin(t * 0.0011) * 0.012;
+  camera.position.y = W3.CAM.height + Math.sin(t * 0.00061) * 0.05 - exT * 0.04;
+  camera.position.z = -exT * 0.35;
+  camera.rotation.x = -W3.pitch + Math.sin(t * 0.00037) * 0.003 + kick * 0.012;
+  camera.rotation.y = Math.sin(t * 0.00029) * 0.004;
+  const targetFov = W3.CAM.fov - exT * 6;
+  camera.fov += (targetFov - camera.fov) * Math.min(1, state.dt / 90);
+  camera.updateProjectionMatrix();
+  return exT;
+}
+
+async function loadModules() {
+  const paths = (window.THEME && THEME.modules) || {};
+  const args = () => ({ THREE, scene: W3.scene, renderer: W3.renderer, camera: W3.camera, theme: window.THEME, distAt: W3.distAt });
+  for (const key of ['world', 'light', 'post', 'camera']) {
+    const path = paths[key];
+    if (!path) continue;
+    try {
+      const m = await import(path);
+      const name = 'create' + key.charAt(0).toUpperCase() + key.slice(1);
+      if (typeof m[name] !== 'function') throw new Error('no export ' + name);
+      MOD[key] = m[name](args());
+    } catch (e) {
+      console.warn('render module "' + key + '" failed, using the default:', e && e.message);
+      MOD[key] = null;
+    }
+  }
+  W3.modules = MOD;
+}
+
+function frame(G, A, E, HUD, t, dt) {
+  if (!W3.ready) return;
+  const state = buildState(G, A, E, HUD, t, dt);
+  const walkers = MOD.world ? (MOD.world.update(state, t, dt), null) : updateWorldDefault(state);
+  if (MOD.light) MOD.light.update(state, t, dt);
+  else updateLightsDefault(state, walkers);
+  let exT;
+  if (MOD.camera) { MOD.camera.update(state, t, dt); exT = state.exhale.active ? (1 - state.exhale.breath) : 0; }
+  else exT = updateCameraDefault(state);
+  W3.scene.fog.density = 0.0012 + exT * 0.0015;
+  if (MOD.post) MOD.post.render(dt, exT);
+  else W3.composer.render(dt / 1000);
+}
+
+export { W3, build, resize, groundAt, tex, frame, loadModules };
+window.RENDER3D = { W3, build, resize, groundAt, tex, frame, loadModules };

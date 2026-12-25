@@ -264,6 +264,7 @@
       m.build();
       R3 = m; use3D = true;
       R3.resize(W0, H0);
+      if (m.loadModules) m.loadModules();
     } catch (e) { console.warn('3D unavailable, using 2D:', e && e.message); }
   }).catch(function (e) { console.warn('3D module failed, using 2D:', e && e.message); });
   startNight(1);
