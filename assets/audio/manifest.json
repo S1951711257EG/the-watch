@@ -1,0 +1,313 @@
+{
+ "version": 1,
+ "base": "assets/audio/",
+ "master": 0.85,
+ "sounds": {
+  "rifle": {
+   "group": "The rifle",
+   "desc": "One shot. A close crack with a tail off the far ridge.",
+   "files": [
+    {
+     "src": "rifle.ogg",
+     "dur": 2.3,
+     "bytes": 22857
+    }
+   ],
+   "gain": 1.0,
+   "max": 2,
+   "vary": 0.02
+  },
+  "breath_in": {
+   "group": "The breath",
+   "desc": "Drawing the breath in as the thumb presses.",
+   "files": [
+    {
+     "src": "breath_in.ogg",
+     "dur": 0.62,
+     "bytes": 7790
+    }
+   ],
+   "gain": 0.21,
+   "max": 1,
+   "vary": 0.03
+  },
+  "breath_out": {
+   "group": "The breath",
+   "desc": "The release, an instant before the shot.",
+   "files": [
+    {
+     "src": "breath_out.ogg",
+     "dur": 0.66,
+     "bytes": 8093
+    }
+   ],
+   "gain": 0.35,
+   "max": 1,
+   "vary": 0.03
+  },
+  "gasp": {
+   "group": "The breath",
+   "desc": "Out of air: a ragged catch when the breath ran out.",
+   "files": [
+    {
+     "src": "gasp.ogg",
+     "dur": 0.525,
+     "bytes": 7279
+    }
+   ],
+   "gain": 0.33,
+   "max": 1,
+   "vary": 0.04
+  },
+  "cartridge": {
+   "group": "The cartridge",
+   "desc": "A cartridge spent, small and mechanical.",
+   "files": [
+    {
+     "src": "cartridge.ogg",
+     "dur": 0.366,
+     "bytes": 6404
+    }
+   ],
+   "gain": 0.45,
+   "max": 3,
+   "vary": 0.06
+  },
+  "empty": {
+   "group": "The cartridge",
+   "desc": "The chamber is empty: a dry, dead click.",
+   "files": [
+    {
+     "src": "empty.ogg",
+     "dur": 0.45,
+     "bytes": 5142
+    }
+   ],
+   "gain": 1.0,
+   "max": 2,
+   "vary": 0.04
+  },
+  "bell_warn": {
+   "group": "The bell",
+   "desc": "One strike. Something is moving on the pass.",
+   "files": [
+    {
+     "src": "bell_warn.ogg",
+     "dur": 3.1,
+     "bytes": 8513
+    }
+   ],
+   "gain": 0.62,
+   "max": 2,
+   "vary": 0.02
+  },
+  "bell_alarm": {
+   "group": "The bell",
+   "desc": "Four strikes, unevenly spaced. The town is in danger.",
+   "files": [
+    {
+     "src": "bell_alarm.ogg",
+     "dur": 5.2,
+     "bytes": 14082
+    }
+   ],
+   "gain": 0.62,
+   "max": 1,
+   "vary": 0.02
+  },
+  "mine_blast": {
+   "group": "The defenses",
+   "desc": "A bell-mine going off.",
+   "files": [
+    {
+     "src": "mine_blast.ogg",
+     "dur": 1.4,
+     "bytes": 9966
+    }
+   ],
+   "gain": 1.0,
+   "max": 2,
+   "vary": 0.05
+  },
+  "fire_ignite": {
+   "group": "Fire",
+   "desc": "The treeline taking light, distant.",
+   "files": [
+    {
+     "src": "fire_ignite.ogg",
+     "dur": 1.1,
+     "bytes": 9629
+    }
+   ],
+   "gain": 0.42,
+   "max": 3,
+   "vary": 0.05
+  },
+  "fire_distant": {
+   "group": "Fire",
+   "desc": "Loop. The fires along the treeline, a bed under everything.",
+   "files": [
+    {
+     "src": "fire_distant.ogg",
+     "dur": 3.0,
+     "bytes": 18526
+    }
+   ],
+   "gain": 0.43,
+   "max": 1,
+   "loop": true,
+   "fade": 1.0
+  },
+  "house_ignite": {
+   "group": "Fire",
+   "desc": "A house catching, close and ugly.",
+   "files": [
+    {
+     "src": "house_ignite.ogg",
+     "dur": 1.1,
+     "bytes": 9905
+    }
+   ],
+   "gain": 0.94,
+   "max": 3,
+   "vary": 0.04
+  },
+  "house_burn": {
+   "group": "Fire",
+   "desc": "Loop. A house burning.",
+   "files": [
+    {
+     "src": "house_burn.ogg",
+     "dur": 3.0,
+     "bytes": 22513
+    }
+   ],
+   "gain": 0.52,
+   "max": 1,
+   "loop": true,
+   "fade": 0.6
+  },
+  "raider_step": {
+   "group": "The raiders",
+   "desc": "A boot on stone. Three takes, played at random.",
+   "files": [
+    {
+     "src": "raider_step_a.ogg",
+     "dur": 0.103,
+     "bytes": 4046
+    },
+    {
+     "src": "raider_step_b.ogg",
+     "dur": 0.11,
+     "bytes": 4128
+    },
+    {
+     "src": "raider_step_c.ogg",
+     "dur": 0.111,
+     "bytes": 4056
+    }
+   ],
+   "gain": 0.19,
+   "max": 6,
+   "vary": 0.08
+  },
+  "raider_die": {
+   "group": "The raiders",
+   "desc": "One of them falls. Weight and cloth, nothing gory.",
+   "files": [
+    {
+     "src": "raider_die.ogg",
+     "dur": 0.85,
+     "bytes": 6614
+    }
+   ],
+   "gain": 0.6,
+   "max": 3,
+   "vary": 0.05
+  },
+  "build_stake": {
+   "group": "The defenses",
+   "desc": "A stake line driven into the ground.",
+   "files": [
+    {
+     "src": "build_stake.ogg",
+     "dur": 0.85,
+     "bytes": 6478
+    }
+   ],
+   "gain": 0.93,
+   "max": 2,
+   "vary": 0.04
+  },
+  "build_trench": {
+   "group": "The defenses",
+   "desc": "A trench dug, two scoops.",
+   "files": [
+    {
+     "src": "build_trench.ogg",
+     "dur": 0.95,
+     "bytes": 9778
+    }
+   ],
+   "gain": 0.62,
+   "max": 2,
+   "vary": 0.04
+  },
+  "build_mine": {
+   "group": "The defenses",
+   "desc": "A bell-mine armed: latch, then a small tick.",
+   "files": [
+    {
+     "src": "build_mine.ogg",
+     "dur": 0.7,
+     "bytes": 5740
+    }
+   ],
+   "gain": 0.46,
+   "max": 2,
+   "vary": 0.04
+  },
+  "night_bed": {
+   "group": "The night",
+   "desc": "Loop. Wind, distant water, insects. Quiet enough to run for ten minutes.",
+   "files": [
+    {
+     "src": "night_bed.ogg",
+     "dur": 32.0,
+     "bytes": 232835
+    }
+   ],
+   "gain": 0.15,
+   "max": 1,
+   "loop": true,
+   "fade": 2.0
+  },
+  "night_end": {
+   "group": "The night",
+   "desc": "The night closes.",
+   "files": [
+    {
+     "src": "night_end.ogg",
+     "dur": 3.6,
+     "bytes": 21532
+    }
+   ],
+   "gain": 0.69,
+   "max": 1
+  },
+  "ui_tap": {
+   "group": "Interface",
+   "desc": "Menu and mute chip.",
+   "files": [
+    {
+     "src": "ui_tap.ogg",
+     "dur": 0.055,
+     "bytes": 4062
+    }
+   ],
+   "gain": 0.26,
+   "max": 2,
+   "vary": 0.03
+  }
+ }
+}

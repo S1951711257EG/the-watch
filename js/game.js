@@ -42,6 +42,7 @@
     G.speed = cfg.speed;
     G.state = 'telegraph';
     HUD.swingBell(1);
+    if (window.SND) { SND.loop('night_bed'); SND.loop('fire_distant', { gain: 0.35 }); SND.play('bell_warn'); SND.march(false); }
     if (n === 1) HUD.S.hint = 1;
   }
 
@@ -49,6 +50,7 @@
     if (HUD.S.powder <= 0) return false;
     HUD.S.powder--;
     HUD.S.spent.push({ t: 0 });
+    if (window.SND) SND.play('cartridge');
     return true;
   }
 
@@ -72,6 +74,7 @@
       HUD.S.spent.push({ t: 0 });
     }
     E.addDef(site);
+    if (window.SND) SND.play('build_' + site.type);
   }
 
   function nightLines() {
@@ -91,6 +94,7 @@
 
   function endNight() {
     G.state = 'outcome';
+    if (window.SND) { SND.march(false); SND.stop('house_burn', 1.0); SND.gain('fire_distant', 0.2, 1.5); SND.play('night_end'); }
     G.outcome = nightLines();
     HUD.S.outcome = G.outcome;
   }
@@ -102,6 +106,7 @@
     if (res.target) {
       if (res.result === 'kill' && res.target.state === 'walk') {
         res.target.state = 'fall'; res.target.t = 0; G.killed++;
+        if (window.SND) SND.play('raider_die');
       } else if (res.result === 'graze' && res.target.state === 'walk') {
         res.target.stag = 1;
       }
@@ -127,18 +132,19 @@
       }
       if (G.state === 'over') { startNight(1); return; }
       if (G.state !== 'wave' && G.state !== 'telegraph') return;
-      if (HUD.S.powder <= 0) { G.flash = 1; return; }
+      if (HUD.S.powder <= 0) { G.flash = 1; if (window.SND) SND.play('empty'); return; }
       pendingSite = siteAt(x, y);
       if (pendingSite) {
         holdTimer = setTimeout(function () {
-          holdTimer = null; pendingSite = null; A.press(x, y);
+          holdTimer = null; pendingSite = null; if (window.SND) SND.play('breath_in'); A.press(x, y);
         }, 170);
       } else {
+        if (window.SND) SND.play('breath_in');
         A.press(x, y);
       }
     } else if (kind === 'move') {
       if (pendingSite && Math.hypot(x - downX, y - downY) > 12) {
-        cancelHold(); pendingSite = null; A.press(x, y);
+        cancelHold(); pendingSite = null; if (window.SND) SND.play('breath_in'); A.press(x, y);
       }
       if (A.st.exhaling) { A.st.px = x; A.st.py = y; A.st.target = null; }
     } else if (kind === 'up') {
@@ -146,6 +152,7 @@
       if (pendingSite) { const s = pendingSite; pendingSite = null; buildSite(s); return; }
       if (A.st.exhaling) {
         const res = A.release();
+        if (window.SND) { SND.play(A.st.gasp > 0.5 ? 'gasp' : 'breath_out'); SND.play('rifle'); }
         if (res) onShot(res);
       }
     }
@@ -171,9 +178,11 @@
     if (G.state === 'telegraph') {
       G.telegraph += dtReal;
       G.intensity = Math.min(1, G.telegraph / 1800);
+      if (window.SND) SND.gain('fire_distant', 0.35 + 0.55 * G.intensity, 0.2);
       if (G.telegraph > 2200) { G.state = 'wave'; G.spawnT = 0; }
     } else if (G.state === 'wave') {
       G.intensity = 1;
+      if (window.SND) SND.march(E.S.raiders.length > 0);
       G.spawnT += dt;
       while (G.spawnQ.length && G.spawnQ[0].at <= G.spawnT) {
         const s = G.spawnQ.shift();
@@ -186,8 +195,12 @@
     if (G.state === 'wave' || G.state === 'telegraph') {
       E.update(dt / 1000, G.speed);
       E.S.events.forEach(function (ev) {
-        if (ev.type === 'burn') { G.lost++; HUD.swingBell(1); }
-        if (ev.type === 'mine') HUD.swingBell(0.7);
+        if (ev.type === 'burn') {
+          G.lost++;
+          HUD.swingBell(1);
+          if (window.SND) { SND.play('house_ignite'); SND.play('bell_alarm'); SND.loop('house_burn'); }
+        }
+        if (ev.type === 'mine') { HUD.swingBell(0.7); if (window.SND) SND.play('mine_blast'); }
       });
       E.S.events.length = 0;
       if (G.state === 'wave' && G.spawnQ.length === 0 && E.S.raiders.length === 0) {
