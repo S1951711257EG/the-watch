@@ -213,7 +213,7 @@
       E.update(dt / 1000, G.speed);
       E.S.events.forEach(function (ev) {
         if (ev.type === 'burn') {
-          G.lost++;
+          if (ev.house) G.lost++;
           const id = ev.house ? ev.house.id : null;
           if (id != null && G.tonightLost.indexOf(id) < 0) G.tonightLost.push(id);
           if (id != null && G.runLost.indexOf(id) < 0 && G.runLost.length < CFG.houseCount) G.runLost.push(id);

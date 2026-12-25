@@ -127,7 +127,7 @@ window.E = (function () {
           if (d < bd) { bd = d; best = hs; }
         });
         if (best) {
-          best.burn = 0.001; best.lit = false; burnt[best.id] = true;
+          best.burn = 0.001; best.lit = false; best.dead = true; burnt[best.id] = true;
           S.events.push({ type: 'burn', house: best, x: best.x });
         }
         else S.events.push({ type: 'burn', house: null, x: r.x });
