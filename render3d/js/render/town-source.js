@@ -72,6 +72,10 @@ export function normaliseTown(raw) {
   };
 
   const path = src.path || src.road || [];
+  if (path && !Array.isArray(path)) {
+    throw new TypeError('normaliseTown: "' + (src.path ? 'path' : 'road') +
+      '" must be an array of points, got ' + (typeof path) + ' with keys [' + Object.keys(path).join(',') + ']');
+  }
   out.path = path.map(p => (Array.isArray(p) ? { x: num(p[0]), z: num(p[1]) } : { x: num(p.x), z: num(p.z) }));
 
   const clusters = src.clusters || src.groups || [];
