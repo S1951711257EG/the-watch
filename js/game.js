@@ -1,7 +1,8 @@
 (function () {
   const cv = document.getElementById('cv');
-  const ctx = cv.getContext('2d', { alpha: false });
+  const ctx = cv.getContext('2d', { alpha: true });
   let W0 = 0, H0 = 0, dpr = 1;
+  let R3 = null, use3D = false;
   const G = {
     state: 'idle', t: 0, night: 0, clock: 0, telegraph: 0, clearT: 0,
     fires: [], intensity: 0, spawnQ: [], spawnT: 0, killed: 0, lost: 0,
@@ -18,6 +19,7 @@
     cv.style.height = H0 + 'px';
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     W.resize(W0, H0, dpr);
+    if (use3D && R3) R3.resize(W0, H0);
     A.st.x = W.L.cx; A.st.y = W.L.py(0.52);
   }
 
@@ -218,11 +220,23 @@
 
   function render() {
     const t = G.clock;
-    W.drawBase(ctx);
-    const order = (window.THEME && THEME.layers) || Object.keys(DRAW);
-    for (let i = 0; i < order.length; i++) {
-      const fn = DRAW[order[i]];
-      if (fn) fn(t);
+    const hud = (window.THEME && THEME.hudLayers) || ['overlay', 'nightLabel', 'outcome'];
+    if (use3D && R3 && R3.W3.ready) {
+      ctx.clearRect(0, 0, W.w, W.h);
+      try { R3.frame(G, A, E, HUD, t, G.lastDt || 16); } catch (e) { window.__ferr = String(e && e.message || e); }
+      A.noVignette = true;
+      for (let i = 0; i < hud.length; i++) {
+        const fn = DRAW[hud[i]];
+        if (fn) fn(t);
+      }
+    } else {
+      A.noVignette = false;
+      W.drawBase(ctx);
+      const order = (window.THEME && THEME.layers) || Object.keys(DRAW);
+      for (let i = 0; i < order.length; i++) {
+        const fn = DRAW[order[i]];
+        if (fn) fn(t);
+      }
     }
     if (HUD.S.hint > 0 && G.state !== 'outcome') HUD.drawHint(ctx, t);
     if (G.flash > 0) {
@@ -237,6 +251,7 @@
     G.lastT = ts;
     if (dt > 60) dt = 60;
     if (dt < 0) dt = 0;
+    G.lastDt = dt;
     step(dt);
     render();
     requestAnimationFrame(frame);
@@ -244,6 +259,13 @@
 
   ART.load();
   resize();
+  import('./render3d.js').then(function (m) {
+    try {
+      m.build();
+      R3 = m; use3D = true;
+      R3.resize(W0, H0);
+    } catch (e) { console.warn('3D unavailable, using 2D:', e && e.message); }
+  }).catch(function (e) { console.warn('3D module failed, using 2D:', e && e.message); });
   startNight(1);
   window.__WATCH = G;
   window.__WATCH.startNight = startNight;

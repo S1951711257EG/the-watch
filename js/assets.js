@@ -5,6 +5,7 @@ window.ART = (function () {
   const SLOTS = (window.THEME && THEME.assets) || {};
   const img = {};
   const status = {};
+  const texCache = {};
   let loaded = false;
 
   function kebab(s) { return s.replace(/[A-Z]/g, function (c) { return '-' + c.toLowerCase(); }); }
@@ -56,5 +57,16 @@ window.ART = (function () {
     return out;
   }
 
-  return { SLOTS: SLOTS, load: load, ready: ready, plate: plate, sprite: sprite, report: report };
+  function texture(slot) {
+    if (!ready(slot)) return null;
+    if (!texCache[slot] && window.THREE) {
+      const t = new window.THREE.Texture(img[slot]);
+      t.needsUpdate = true;
+      t.colorSpace = window.THREE.SRGBColorSpace;
+      texCache[slot] = t;
+    }
+    return texCache[slot] || null;
+  }
+
+  return { SLOTS: SLOTS, load: load, ready: ready, plate: plate, sprite: sprite, report: report, texture: texture };
 })();

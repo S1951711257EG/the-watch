@@ -84,7 +84,7 @@ window.A = (function () {
 
   function drawOverlay(ctx, t) {
     const L = W.L, w = W.w, h = W.h;
-    if (A.exhaling) {
+    if (A.exhaling && !A.noVignette) {
       const b = 1 - A.breath;
       const r = Math.max(w, h) * (0.92 - 0.30 * b);
       const g = ctx.createRadialGradient(L.cx, h * 0.52, r * 0.30, L.cx, h * 0.52, r);

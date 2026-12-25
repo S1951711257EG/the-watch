@@ -19,6 +19,11 @@ window.THEME = {
   },
   tracking: { night: 0.42, label: 0.30 },
 
+  fog: '#060b14',
+  lights: { ambient: 0x1a2534, ambientIntensity: 0.75, sky: 0x223a55, ground: 0x04060a,
+    hemiIntensity: 0.55, moon: 0x9fc4e8, moonIntensity: 0.55, torch: 0xffa64a, torchIntensity: 5.5, torchCap: 4 },
+  post: { bloomIntensity: 0.9, bloomThreshold: 0.62, vignetteOffset: 0.30, vignetteDarkness: 0.70, grain: 0.22 },
+
   // composition, all fractions of the viewport
   layout: {
     horizon: 0.372, pathTop: 0.408, townY: 0.655, townBase: 0.724, sillY: 0.768,
@@ -33,6 +38,9 @@ window.THEME = {
       { id: 's4', type: 'stake',  x: 0.700, y: 0.644 }
     ]
   },
+
+  // layers drawn on the 2D canvas when the 3D renderer owns the world
+  hudLayers: ['overlay', 'nightLabel', 'outcome'],
 
   // draw order: every visible thing is a layer, in this order
   layers: ['sky', 'ridgeFar', 'ridgeMid', 'pass', 'treeline', 'fires', 'town',

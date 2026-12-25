@@ -11,8 +11,12 @@
 </head>
 <body>
 <div id="stage">
+  <canvas id="gl"></canvas>
   <canvas id="cv"></canvas>
 </div>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "postprocessing": "./vendor/postprocessing.js" } }
+</script>
 <script src="js/theme.js"></script>
 <script src="js/config.js"></script>
 <script src="js/assets.js"></script>
