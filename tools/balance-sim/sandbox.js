@@ -128,3 +128,76 @@ function mulberry(a) {
 }
 
 module.exports = { loadBAL, makeSim, runNight };
+
+// A whole run: four nights on one town. Houses persist, so the score is the town.
+function runRun(BAL, opts) {
+  const { W0 = 390, H0 = 844 } = opts;
+  const E = makeSim(BAL, W0, H0);
+  E.resetTown();
+  const rows = [];
+  let lit = BAL.houses.count, ended = null;
+  for (let n = 1; n <= BAL.nights.length; n++) {
+    const planName = (opts.planByNight && opts.planByNight[n]) || 'shoot';
+    const builds = (opts.plans && opts.plans[planName]) || [];
+    const r = runNightOn(E, BAL, Object.assign({}, opts, { night: n, builds, cartridges: BAL.nights[n - 1].cartridges }));
+    rows.push(r.burnt);
+    lit -= r.burnt;
+    if (r.burnt >= opts.burnsToLose || lit < opts.townFloor) { ended = n; break; }
+  }
+  return { lit, rows, ended, burnt: rows.reduce((a, c) => a + c, 0) };
+}
+
+function runNightOn(E, BAL, opts) {
+  const { W0 = 390, H0 = 844 } = opts;
+  const night = BAL.nights[opts.night - 1];
+  E.reset();
+  const spent = [];
+  (opts.builds || []).forEach(b => {
+    const site = { x: [0.315, 0.450, 0.565, 0.700][b.site], y: [0.612, 0.644, 0.612, 0.644][b.site],
+                   type: b.type || ['stake', 'trench', 'mine', 'stake'][b.site] };
+    E.addDef(site); spent.push(BAL.defenses[site.type].cost);
+  });
+  const buildCost = spent.reduce((a, b) => a + b, 0);
+  const dt = 1 / 60;
+  let rng = mulberry(opts.seed * 31 + opts.night);
+  const spawn = [];
+  const g0 = night.gapSec[0], g1 = night.gapSec[1];
+  for (let i = 0; i < night.raiders; i++) spawn.push({ at: 0.4 + i * (g0 + rng() * (g1 - g0)) });
+  let t = 0, si = 0, cooldown = 0, shots = 0;
+  const st = opts.skill, carts = opts.cartridges - buildCost;
+  let burnt = 0, defKills = 0;
+  while (t < 300) {
+    t += dt;
+    while (si < spawn.length && spawn[si].at <= t) { E.spawnRaider((0.10 + 0.80 * (si / Math.max(1, night.raiders - 1))) * W0); si++; }
+    E.update(dt, night.speed);
+    cooldown -= dt;
+    if (cooldown <= 0 && shots < carts) {
+      let target = null, bestY = -1;
+      E.S.raiders.forEach(r => {
+        if (r.state !== 'walk' || r.y <= bestY) return;
+        if (st.smart) for (const d of E.S.defs) {
+          if (d.type !== 'stake' || !d.active || d.charges <= 0) continue;
+          const dx = (r.x - d.x) / (W0 * d.halfW), dy = (r.y - d.y) / (H0 * d.halfH);
+          if (dx * dx + dy * dy < 2.2) return;
+        }
+        bestY = r.y; target = r;
+      });
+      if (target) {
+        const roll = rng();
+        if (roll < st.pKill) { target.state = 'fall'; target.t = 0; }
+        else if (roll < st.pKill + st.pGraze) { target.stag = 1; target.stagT = (BAL.raider.staggerMs || 6000) / 1000; }
+        shots++; cooldown = st.cycle;
+      }
+    }
+    E.S.events.forEach(ev => {
+      if (ev.type === 'burn') burnt++;
+      if (ev.type === 'mine') defKills += ev.kills;
+      if (ev.type === 'staked') defKills++;
+    });
+    E.S.events.length = 0;
+    if (si >= spawn.length && E.S.raiders.every(r => r.state === 'gone' || r.state === 'fall')) break;
+  }
+  return { night: opts.night, burnt, buildCost, shots, defKills, carts };
+}
+
+module.exports.runRun = runRun;

@@ -13,6 +13,8 @@ window.CFG = (function () {
   return {
     buildCost: B.defenses.stake.cost,
     loseAt: B.houses.burnsToLose,
+    houseCount: B.houses.count,
+    townFloor: B.houses.townFloor,
     costOf: function (type) { return (B.defenses[type] && B.defenses[type].cost) || 2; },
     breathMs: B.shot.breathMs,
     slow: B.shot.slowmo,

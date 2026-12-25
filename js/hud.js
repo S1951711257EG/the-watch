@@ -283,7 +283,7 @@ window.HUD = (function () {
     ctx.fillText(o.scope, w / 2, h * 0.145);
 
     // the town: nine houses, the primary information
-    const n = 9, hw = w * 0.062, hh = w * 0.052, gap = w * 0.018;
+    const n = (window.CFG && CFG.houseCount) || 9, hw = w * 0.062, hh = w * 0.052, gap = w * 0.018;
     const totalW = n * hw + (n - 1) * gap;
     const x0 = (w - totalW) / 2;
     const rowY = h * 0.235;
@@ -292,7 +292,8 @@ window.HUD = (function () {
       const isLost = (function () {
         let c = 0;
         for (let k = 0; k < o.lostTotal; k++) c++;
-        return i >= (9 - o.lit) && i < (9 - o.lit) + o.lostTonight.length;
+        const N = (window.CFG && CFG.houseCount) || 9;
+        return i >= (N - o.lit) && i < (N - o.lit) + o.lostTonight.length;
       })();
       const houseLit = i < o.lit;
       drawHouseGlyph(ctx, x0 + i * (hw + gap), rowY, hw, hh, houseLit, isLost);
@@ -326,7 +327,7 @@ window.HUD = (function () {
         ctx.font = '400 ' + Math.round(w * 0.022) + 'px Georgia, serif';
         ctx.fillText('NIGHT ' + wordN(row.night), x0 - w * 0.20, y + rh * 0.8);
         ctx.textAlign = 'center';
-        for (let i = 0; i < 9; i++) {
+        for (let i = 0; i < n; i++) {
           const lit = i < row.lit;
           const lost = row.lost.indexOf(i) >= 0;
           drawHouseGlyph(ctx, x0 + i * (hw * 0.7 + gap * 0.6), y, hw * 0.7, hh * 0.7, lit, lost);

@@ -19,7 +19,7 @@ window.E = (function () {
         w: L.w * 0.098, h: L.h * 0.040 + (i % 3) * L.h * 0.004,
         burn: 0, dead: false, lit: !(HB.persistent && burnt[i])
       });
-      if (HB.persistent && burnt[i]) { S.houses[i].burn = 1; }
+      if (HB.persistent && burnt[i]) { S.houses[i].burn = 1; S.houses[i].dead = true; }
     }
   }
 

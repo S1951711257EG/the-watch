@@ -86,7 +86,7 @@
 
   function nightLines() {
     const endOfRun = !!(G.lostRun || G.night >= 4);
-    const lit = Math.max(0, 9 - G.runLost.length);
+    const lit = Math.max(0, CFG.houseCount - G.runLost.length);
     const tonight = G.tonightLost.length;
     return {
       scope: 'NIGHT ' + ['', 'ONE', 'TWO', 'THREE', 'FOUR'][G.night],
@@ -103,8 +103,8 @@
   }
 
   function endNight() {
-    G.lostRun = G.lost >= CFG.loseAt;
-    G.nightRows.push({ night: G.night, lit: Math.max(0, 9 - G.runLost.length),
+    G.lostRun = G.lost >= CFG.loseAt || (CFG.houseCount - G.runLost.length) < CFG.townFloor;
+    G.nightRows.push({ night: G.night, lit: Math.max(0, CFG.houseCount - G.runLost.length),
       lost: G.tonightLost.slice(), stopped: G.killed });
     G.state = 'outcome';
     G.outcome = nightLines();
@@ -216,7 +216,7 @@
           G.lost++;
           const id = ev.house ? ev.house.id : null;
           if (id != null && G.tonightLost.indexOf(id) < 0) G.tonightLost.push(id);
-          if (id != null && G.runLost.indexOf(id) < 0 && G.runLost.length < 9) G.runLost.push(id);
+          if (id != null && G.runLost.indexOf(id) < 0 && G.runLost.length < CFG.houseCount) G.runLost.push(id);
           HUD.swingBell(1);
         }
         if (ev.type === 'mine') HUD.swingBell(0.7);
