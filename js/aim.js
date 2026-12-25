@@ -125,6 +125,7 @@ window.A = (function () {
     ctx.globalAlpha = retA;
     ctx.strokeStyle = A.lock > 0.86 ? 'rgba(255,225,180,0.95)' : 'rgba(226,232,240,0.75)';
     ctx.lineWidth = 1.2;
+    if (!ART.sprite(ctx, 'reticle', cx, cy, rr * 3.4, rr * 3.4, retA)) {
     ctx.beginPath(); ctx.arc(cx, cy, rr, 0, 6.283); ctx.stroke();
     ctx.beginPath();
     ctx.moveTo(cx - rr - gap * 0.5, cy); ctx.lineTo(cx - gap * 0.35, cy);
@@ -132,6 +133,7 @@ window.A = (function () {
     ctx.moveTo(cx, cy - rr - gap * 0.5); ctx.lineTo(cx, cy - gap * 0.35);
     ctx.moveTo(cx, cy + gap * 0.35); ctx.lineTo(cx, cy + rr + gap * 0.5);
     ctx.stroke();
+    }
     if (A.exhaling) {
       const br = rr + w * 0.022;
       ctx.lineWidth = 2;

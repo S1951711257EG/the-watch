@@ -17,6 +17,7 @@ window.HUD = (function () {
   }
 
   function drawCart(ctx, x, y, s, a) {
+    if (ART.sprite(ctx, 'cartridge', x, y, s * 2.6, s * 2.6, a)) return;
     ctx.save();
     ctx.globalAlpha = a;
     ctx.translate(x, y);
@@ -58,6 +59,8 @@ window.HUD = (function () {
   function drawBell(ctx, t) {
     const L = W.L;
     const x = W.w * 0.135, y = L.sillY + W.h * 0.055, r = W.w * 0.072;
+    if (ART.sprite(ctx, 'flask', x, y, r * 2.4, r * 2.4)) return;
+    if (ART.sprite(ctx, 'bell', x, y, r * 2.2, r * 2.2)) return;
     ctx.strokeStyle = 'rgba(232,184,119,0.45)';
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.stroke();
@@ -86,6 +89,14 @@ window.HUD = (function () {
       if (built) return;
       const x = L.px(site.x), y = L.py(site.y);
       const r = W.w * 0.044;
+      const slot = site.type === 'stake' ? 'siteStake' : (site.type === 'trench' ? 'siteTrench' : 'siteMine');
+      if (ART.sprite(ctx, slot, x, y, r * 2.1, r * 2.1, 0.9)) {
+        const cs0 = W.w * 0.011;
+        for (let i = 0; i < CFG.buildCost; i++) {
+          drawCart(ctx, x + (i - (CFG.buildCost - 1) / 2) * cs0 * 1.9, y + r * 1.35, cs0, 0.55);
+        }
+        return;
+      }
       const pulse = 0.30 + 0.14 * Math.sin(t * 0.003 + site.x * 6);
       ctx.save();
       ctx.setLineDash([3, 4]);

@@ -57,6 +57,96 @@ window.CFG = {
 
 </script>
 <script>
+// Named art slots. Drop a PNG at assets/<slot>.png and it replaces the drawn shape.
+// Nothing here changes the look when a file is missing: every slot falls back to the
+// procedural version in world.js / entities.js / hud.js / aim.js.
+window.ART = (function () {
+  const SLOTS = {
+    // background plates, drawn once into the cached base layer (rect = x,y,w,h as fractions)
+    sky:         { kind: 'plate', rect: [0, 0.00, 1, 0.40] },
+    ridgeFar:    { kind: 'plate', rect: [0, 0.22, 1, 0.16] },
+    ridgeMid:    { kind: 'plate', rect: [0, 0.29, 1, 0.10] },
+    pass:        { kind: 'plate', rect: [0, 0.372, 1, 0.29] },
+    treeline:    { kind: 'plate', rect: [0, 0.340, 1, 0.06] },
+    town:        { kind: 'plate', rect: [0, 0.636, 1, 0.10] },
+    nearSlope:   { kind: 'plate', rect: [0, 0.720, 1, 0.048] },
+    sill:        { kind: 'plate', rect: [0, 0.768, 1, 0.232] },
+    // live sprites
+    fire:        { kind: 'sprite' },
+    raider:      { kind: 'sprite' },
+    house:       { kind: 'sprite' },
+    houseDark:   { kind: 'sprite' },
+    houseBurning:{ kind: 'sprite' },
+    siteStake:   { kind: 'sprite' },
+    siteTrench:  { kind: 'sprite' },
+    siteMine:    { kind: 'sprite' },
+    defStake:    { kind: 'sprite' },
+    defTrench:   { kind: 'sprite' },
+    defMine:     { kind: 'sprite' },
+    cartridge:   { kind: 'sprite' },
+    bell:        { kind: 'sprite' },
+    flask:       { kind: 'sprite' },
+    rifle:       { kind: 'sprite' },
+    reticle:     { kind: 'sprite' }
+  };
+  const img = {};
+  const status = {};
+  let loaded = false;
+
+  function kebab(s) { return s.replace(/[A-Z]/g, function (c) { return '-' + c.toLowerCase(); }); }
+
+  function load() {
+    if (loaded) return;
+    loaded = true;
+    Object.keys(SLOTS).forEach(function (slot) {
+      const i = new Image();
+      status[slot] = 'loading';
+      i.onload = function () { status[slot] = 'ok'; };
+      i.onerror = function () {
+        if (i.dataset.tried) { status[slot] = 'missing'; return; }
+        i.dataset.tried = '1';
+        i.src = 'assets/' + kebab(slot) + '.png';
+      };
+      i.src = 'assets/' + slot + '.png';
+      img[slot] = i;
+    });
+  }
+
+  function ready(slot) {
+    const i = img[slot];
+    return !!(i && status[slot] === 'ok' && i.naturalWidth > 0);
+  }
+
+  // draw a background plate into its rect; returns true when an asset was used
+  function plate(ctx, slot) {
+    if (!ready(slot)) return false;
+    const r = SLOTS[slot].rect, L = W.L;
+    ctx.drawImage(img[slot], r[0] * L.w, r[1] * L.h, r[2] * L.w, r[3] * L.h);
+    return true;
+  }
+
+  // draw a sprite centred at (x, y) with the given width and height
+  function sprite(ctx, slot, x, y, w, h, alpha, rot) {
+    if (!ready(slot)) return false;
+    ctx.save();
+    if (alpha !== undefined) ctx.globalAlpha = alpha;
+    if (rot) { ctx.translate(x, y); ctx.rotate(rot); x = 0; y = 0; }
+    ctx.drawImage(img[slot], x - w / 2, y - h / 2, w, h);
+    ctx.restore();
+    return true;
+  }
+
+  function report() {
+    const out = {};
+    Object.keys(SLOTS).forEach(function (s) { out[s] = status[s] || 'idle'; });
+    return out;
+  }
+
+  return { SLOTS: SLOTS, load: load, ready: ready, plate: plate, sprite: sprite, report: report };
+})();
+
+</script>
+<script>
 window.W = (function () {
   const C = CFG.col;
   let w = 0, h = 0, dpr = 1, base = null, L = {};
@@ -98,71 +188,81 @@ window.W = (function () {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const R = rnd(20261226);
 
-    const sky = g.createLinearGradient(0, 0, 0, L.horizon);
-    sky.addColorStop(0, C.sky0);
-    sky.addColorStop(0.55, C.sky1);
-    sky.addColorStop(1, C.sky2);
-    g.fillStyle = sky;
-    g.fillRect(0, 0, w, L.horizon + 2);
+    if (!ART.plate(g, 'sky')) {
+      const sky = g.createLinearGradient(0, 0, 0, L.horizon);
+      sky.addColorStop(0, C.sky0);
+      sky.addColorStop(0.55, C.sky1);
+      sky.addColorStop(1, C.sky2);
+      g.fillStyle = sky;
+      g.fillRect(0, 0, w, L.horizon + 2);
 
-    stars = [];
-    for (let i = 0; i < 90; i++) {
-      stars.push({ x: R() * w, y: R() * L.ridgeY * 0.92, r: 0.4 + R() * 1.0, a: 0.15 + R() * 0.55 });
+      stars = [];
+      for (let i = 0; i < 90; i++) {
+        stars.push({ x: R() * w, y: R() * L.ridgeY * 0.92, r: 0.4 + R() * 1.0, a: 0.15 + R() * 0.55 });
+      }
+      g.fillStyle = '#cfe0f0';
+      stars.forEach(function (s) { g.globalAlpha = s.a; g.beginPath(); g.arc(s.x, s.y, s.r, 0, 6.283); g.fill(); });
+      g.globalAlpha = 1;
+
     }
-    g.fillStyle = '#cfe0f0';
-    stars.forEach(function (s) { g.globalAlpha = s.a; g.beginPath(); g.arc(s.x, s.y, s.r, 0, 6.283); g.fill(); });
-    g.globalAlpha = 1;
-
-    ridge = [];
-    for (let x = 0; x <= w + 8; x += 8) {
-      const y = L.ridgeY - Math.sin(x / w * 3.1) * h * 0.012 - Math.sin(x / w * 7.3 + 1.2) * h * 0.006;
-      ridge.push([x, y]);
+    if (!ART.plate(g, 'ridgeFar')) {
+      ridge = [];
+      for (let x = 0; x <= w + 8; x += 8) {
+        const y = L.ridgeY - Math.sin(x / w * 3.1) * h * 0.012 - Math.sin(x / w * 7.3 + 1.2) * h * 0.006;
+        ridge.push([x, y]);
+      }
+      g.fillStyle = C.ridgeFar;
+      g.beginPath(); g.moveTo(0, L.ridgeY + h * 0.06);
+      ridge.forEach(function (p) { g.lineTo(p[0], p[1]); });
+      g.lineTo(w, L.ridgeY + h * 0.06); g.closePath(); g.fill();
     }
-    g.fillStyle = C.ridgeFar;
-    g.beginPath(); g.moveTo(0, L.ridgeY + h * 0.06);
-    ridge.forEach(function (p) { g.lineTo(p[0], p[1]); });
-    g.lineTo(w, L.ridgeY + h * 0.06); g.closePath(); g.fill();
 
-    g.fillStyle = C.ridgeMid;
-    g.beginPath(); g.moveTo(0, L.horizon);
-    for (let x = 0; x <= w + 10; x += 10) {
-      const y = L.horizon - Math.sin(x / w * 2.2 + 0.7) * h * 0.008 - Math.sin(x / w * 5.9) * h * 0.004;
-      g.lineTo(x, y);
+    if (!ART.plate(g, 'ridgeMid')) {
+      g.fillStyle = C.ridgeMid;
+      g.beginPath(); g.moveTo(0, L.horizon);
+      for (let x = 0; x <= w + 10; x += 10) {
+        const y = L.horizon - Math.sin(x / w * 2.2 + 0.7) * h * 0.008 - Math.sin(x / w * 5.9) * h * 0.004;
+        g.lineTo(x, y);
+      }
+      g.lineTo(w, L.horizon + h * 0.05); g.lineTo(0, L.horizon + h * 0.05); g.closePath(); g.fill();
     }
-    g.lineTo(w, L.horizon + h * 0.05); g.lineTo(0, L.horizon + h * 0.05); g.closePath(); g.fill();
 
-    const valley = g.createLinearGradient(0, L.horizon, 0, L.townBase);
-    valley.addColorStop(0, '#0a1728');
-    valley.addColorStop(0.45, '#0b1929');
-    valley.addColorStop(1, '#070e1b');
-    g.fillStyle = valley;
-    g.fillRect(0, L.horizon - 1, w, L.townBase - L.horizon + 2);
+    if (!ART.plate(g, 'pass')) {
+      const valley = g.createLinearGradient(0, L.horizon, 0, L.townBase);
+      valley.addColorStop(0, '#0a1728');
+      valley.addColorStop(0.45, '#0b1929');
+      valley.addColorStop(1, '#070e1b');
+      g.fillStyle = valley;
+      g.fillRect(0, L.horizon - 1, w, L.townBase - L.horizon + 2);
 
-    const low = g.createLinearGradient(0, L.townBase, 0, h);
-    low.addColorStop(0, '#060c17');
-    low.addColorStop(0.35, '#04070f');
-    low.addColorStop(1, '#020409');
-    g.fillStyle = low;
-    g.fillRect(0, L.townBase - 1, w, h - L.townBase + 2);
-
-    trees = [];
-    const band = L.horizon + h * 0.004;
-    for (let i = 0; i < 46; i++) {
-      trees.push({ x: R() * w, y: band + R() * h * 0.006, s: 0.16 + R() * 0.22, near: false });
+      const low = g.createLinearGradient(0, L.townBase, 0, h);
+      low.addColorStop(0, '#060c17');
+      low.addColorStop(0.35, '#04070f');
+      low.addColorStop(1, '#020409');
+      g.fillStyle = low;
+      g.fillRect(0, L.townBase - 1, w, h - L.townBase + 2);
     }
-    for (let i = 0; i < 6; i++) {
-      trees.push({ x: R() * w * 0.16, y: L.horizon + h * 0.012 + R() * h * 0.055, s: 0.55 + R() * 0.55, near: true });
-      trees.push({ x: w - R() * w * 0.16, y: L.horizon + h * 0.012 + R() * h * 0.055, s: 0.55 + R() * 0.55, near: true });
+
+    if (!ART.plate(g, 'treeline')) {
+      trees = [];
+      const band = L.horizon + h * 0.004;
+      for (let i = 0; i < 46; i++) {
+        trees.push({ x: R() * w, y: band + R() * h * 0.006, s: 0.16 + R() * 0.22, near: false });
+      }
+      for (let i = 0; i < 6; i++) {
+        trees.push({ x: R() * w * 0.16, y: L.horizon + h * 0.012 + R() * h * 0.055, s: 0.55 + R() * 0.55, near: true });
+        trees.push({ x: w - R() * w * 0.16, y: L.horizon + h * 0.012 + R() * h * 0.055, s: 0.55 + R() * 0.55, near: true });
+      }
+      const tl = g.createLinearGradient(0, L.horizon - h * 0.012, 0, L.horizon + h * 0.02);
+      tl.addColorStop(0, 'rgba(3,6,11,0.0)');
+      tl.addColorStop(0.45, 'rgba(3,6,11,0.85)');
+      tl.addColorStop(1, 'rgba(3,6,11,1)');
+      g.fillStyle = tl;
+      g.fillRect(0, L.horizon - h * 0.012, w, h * 0.033);
+      trees.sort(function (a, b) { return a.s - b.s; });
+      g.fillStyle = C.tree;
+      trees.forEach(function (t) { pine(g, t.x, t.y, h * 0.055 * t.s); });
     }
-    const tl = g.createLinearGradient(0, L.horizon - h * 0.012, 0, L.horizon + h * 0.02);
-    tl.addColorStop(0, 'rgba(3,6,11,0.0)');
-    tl.addColorStop(0.45, 'rgba(3,6,11,0.85)');
-    tl.addColorStop(1, 'rgba(3,6,11,1)');
-    g.fillStyle = tl;
-    g.fillRect(0, L.horizon - h * 0.012, w, h * 0.033);
-    trees.sort(function (a, b) { return a.s - b.s; });
-    g.fillStyle = C.tree;
-    trees.forEach(function (t) { pine(g, t.x, t.y, h * 0.055 * t.s); });
 
     const pc = document.createElement('canvas');
     pc.width = Math.round(w * dpr); pc.height = Math.round(h * dpr);
@@ -212,6 +312,8 @@ window.W = (function () {
     shade.addColorStop(1, 'rgba(4,7,13,0)');
     g.fillStyle = shade;
     g.fillRect(0, L.horizon, w, h * 0.09);
+    ART.plate(g, 'town');
+    ART.plate(g, 'nearSlope');
   }
 
   function pine(g, x, y, s) {
@@ -263,6 +365,8 @@ window.W = (function () {
   function drawFires(ctx, t, fires, intensity) {
     for (let i = 0; i < fires.length; i++) {
       const f = fires[i];
+      const fl0 = 0.75 + 0.25 * Math.sin(t * 0.006 + i * 2.1);
+      if (ART.sprite(ctx, 'fire', f.x, f.y, w * 0.085, w * 0.085, Math.min(1, intensity * fl0))) continue;
       const fl = 0.75 + 0.25 * Math.sin(t * 0.006 + i * 2.1) + 0.12 * Math.sin(t * 0.017 + i);
       const a = intensity * fl;
       glow(ctx, f.x, f.y, w * 0.055, 'rgba(255,150,60,0.55)', 0.55 * a);
@@ -280,6 +384,7 @@ window.W = (function () {
 
   function drawSill(ctx, t) {
     const y = L.sillY;
+    if (ART.plate(ctx, 'sill')) return;
     const g = ctx.createLinearGradient(0, y - h * 0.012, 0, h);
     g.addColorStop(0, '#080c15');
     g.addColorStop(0.25, '#050810');
@@ -300,6 +405,7 @@ window.W = (function () {
   }
 
   function drawRifle(ctx, t, aim) {
+    if (ART.sprite(ctx, 'rifle', w * 0.28 + (aim.x - w * 0.5) * 0.02, L.sillY + h * 0.115, w * 0.78, h * 0.20)) return;
     const y0 = L.sillY + h * 0.058;
     ctx.save();
     ctx.translate((aim.x - w * 0.5) * 0.03, 0);
@@ -442,6 +548,8 @@ window.E = (function () {
       const x = hs.x, y = hs.y, hw = hs.w, hh = hs.h;
       const dead = hs.burn >= 1;
       const roof = hh * 0.46;
+      const slot = dead ? 'houseDark' : (hs.burn > 0 ? 'houseBurning' : 'house');
+      if (ART.sprite(ctx, slot, x, y + hh * 0.345, hw * 1.16, hh * 1.72)) return;
       const base = y + hh * 1.15;
       const body = dead ? '#04060b' : '#0a1626';
       const roofC = dead ? '#050810' : '#0e1d31';
@@ -501,6 +609,9 @@ window.E = (function () {
       } else if (r.state === 'gone') {
         ctx.globalAlpha = Math.max(0, 1 - r.t / 1.4);
       }
+      if (ART.sprite(ctx, 'raider', 0, -s * 1.15, s * 1.5, s * 2.6,
+          r.state === 'fall' ? Math.max(0, 1 - r.t / 1.1) : (r.state === 'gone' ? Math.max(0, 1 - r.t / 1.4) : 1),
+          r.state === 'fall' ? -1.2 * Math.min(1, r.t * 3) : 0)) { ctx.restore(); return; }
       ctx.fillStyle = 'rgba(0,0,0,0.30)';
       ctx.beginPath();
       ctx.ellipse(0, s * 0.04, s * 0.42, s * 0.12, 0, 0, 6.283);
@@ -538,6 +649,8 @@ window.E = (function () {
   function drawDefs(ctx, t) {
     S.defs.forEach(function (d) {
       const a = d.active ? 1 : 0.55;
+      const slot = d.type === 'stake' ? 'defStake' : (d.type === 'trench' ? 'defTrench' : 'defMine');
+      if (ART.sprite(ctx, slot, d.x, d.y - W.L.h * 0.008, W.L.w * 0.155, W.L.h * 0.045, a)) return;
       ctx.save();
       ctx.globalAlpha = a;
       if (d.type === 'stake') {
@@ -723,6 +836,7 @@ window.A = (function () {
     ctx.globalAlpha = retA;
     ctx.strokeStyle = A.lock > 0.86 ? 'rgba(255,225,180,0.95)' : 'rgba(226,232,240,0.75)';
     ctx.lineWidth = 1.2;
+    if (!ART.sprite(ctx, 'reticle', cx, cy, rr * 3.4, rr * 3.4, retA)) {
     ctx.beginPath(); ctx.arc(cx, cy, rr, 0, 6.283); ctx.stroke();
     ctx.beginPath();
     ctx.moveTo(cx - rr - gap * 0.5, cy); ctx.lineTo(cx - gap * 0.35, cy);
@@ -730,6 +844,7 @@ window.A = (function () {
     ctx.moveTo(cx, cy - rr - gap * 0.5); ctx.lineTo(cx, cy - gap * 0.35);
     ctx.moveTo(cx, cy + gap * 0.35); ctx.lineTo(cx, cy + rr + gap * 0.5);
     ctx.stroke();
+    }
     if (A.exhaling) {
       const br = rr + w * 0.022;
       ctx.lineWidth = 2;
@@ -767,6 +882,7 @@ window.HUD = (function () {
   }
 
   function drawCart(ctx, x, y, s, a) {
+    if (ART.sprite(ctx, 'cartridge', x, y, s * 2.6, s * 2.6, a)) return;
     ctx.save();
     ctx.globalAlpha = a;
     ctx.translate(x, y);
@@ -808,6 +924,8 @@ window.HUD = (function () {
   function drawBell(ctx, t) {
     const L = W.L;
     const x = W.w * 0.135, y = L.sillY + W.h * 0.055, r = W.w * 0.072;
+    if (ART.sprite(ctx, 'flask', x, y, r * 2.4, r * 2.4)) return;
+    if (ART.sprite(ctx, 'bell', x, y, r * 2.2, r * 2.2)) return;
     ctx.strokeStyle = 'rgba(232,184,119,0.45)';
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.stroke();
@@ -836,6 +954,14 @@ window.HUD = (function () {
       if (built) return;
       const x = L.px(site.x), y = L.py(site.y);
       const r = W.w * 0.044;
+      const slot = site.type === 'stake' ? 'siteStake' : (site.type === 'trench' ? 'siteTrench' : 'siteMine');
+      if (ART.sprite(ctx, slot, x, y, r * 2.1, r * 2.1, 0.9)) {
+        const cs0 = W.w * 0.011;
+        for (let i = 0; i < CFG.buildCost; i++) {
+          drawCart(ctx, x + (i - (CFG.buildCost - 1) / 2) * cs0 * 1.9, y + r * 1.35, cs0, 0.55);
+        }
+        return;
+      }
       const pulse = 0.30 + 0.14 * Math.sin(t * 0.003 + site.x * 6);
       ctx.save();
       ctx.setLineDash([3, 4]);
@@ -1170,6 +1296,7 @@ window.HUD = (function () {
     requestAnimationFrame(frame);
   }
 
+  ART.load();
   resize();
   startNight(1);
   window.__WATCH = G;

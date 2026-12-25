@@ -101,6 +101,8 @@ window.E = (function () {
       const x = hs.x, y = hs.y, hw = hs.w, hh = hs.h;
       const dead = hs.burn >= 1;
       const roof = hh * 0.46;
+      const slot = dead ? 'houseDark' : (hs.burn > 0 ? 'houseBurning' : 'house');
+      if (ART.sprite(ctx, slot, x, y + hh * 0.345, hw * 1.16, hh * 1.72)) return;
       const base = y + hh * 1.15;
       const body = dead ? '#04060b' : '#0a1626';
       const roofC = dead ? '#050810' : '#0e1d31';
@@ -160,6 +162,9 @@ window.E = (function () {
       } else if (r.state === 'gone') {
         ctx.globalAlpha = Math.max(0, 1 - r.t / 1.4);
       }
+      if (ART.sprite(ctx, 'raider', 0, -s * 1.15, s * 1.5, s * 2.6,
+          r.state === 'fall' ? Math.max(0, 1 - r.t / 1.1) : (r.state === 'gone' ? Math.max(0, 1 - r.t / 1.4) : 1),
+          r.state === 'fall' ? -1.2 * Math.min(1, r.t * 3) : 0)) { ctx.restore(); return; }
       ctx.fillStyle = 'rgba(0,0,0,0.30)';
       ctx.beginPath();
       ctx.ellipse(0, s * 0.04, s * 0.42, s * 0.12, 0, 0, 6.283);
@@ -197,6 +202,8 @@ window.E = (function () {
   function drawDefs(ctx, t) {
     S.defs.forEach(function (d) {
       const a = d.active ? 1 : 0.55;
+      const slot = d.type === 'stake' ? 'defStake' : (d.type === 'trench' ? 'defTrench' : 'defMine');
+      if (ART.sprite(ctx, slot, d.x, d.y - W.L.h * 0.008, W.L.w * 0.155, W.L.h * 0.045, a)) return;
       ctx.save();
       ctx.globalAlpha = a;
       if (d.type === 'stake') {

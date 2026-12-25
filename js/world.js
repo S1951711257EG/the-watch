@@ -39,71 +39,81 @@ window.W = (function () {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const R = rnd(20261226);
 
-    const sky = g.createLinearGradient(0, 0, 0, L.horizon);
-    sky.addColorStop(0, C.sky0);
-    sky.addColorStop(0.55, C.sky1);
-    sky.addColorStop(1, C.sky2);
-    g.fillStyle = sky;
-    g.fillRect(0, 0, w, L.horizon + 2);
+    if (!ART.plate(g, 'sky')) {
+      const sky = g.createLinearGradient(0, 0, 0, L.horizon);
+      sky.addColorStop(0, C.sky0);
+      sky.addColorStop(0.55, C.sky1);
+      sky.addColorStop(1, C.sky2);
+      g.fillStyle = sky;
+      g.fillRect(0, 0, w, L.horizon + 2);
 
-    stars = [];
-    for (let i = 0; i < 90; i++) {
-      stars.push({ x: R() * w, y: R() * L.ridgeY * 0.92, r: 0.4 + R() * 1.0, a: 0.15 + R() * 0.55 });
+      stars = [];
+      for (let i = 0; i < 90; i++) {
+        stars.push({ x: R() * w, y: R() * L.ridgeY * 0.92, r: 0.4 + R() * 1.0, a: 0.15 + R() * 0.55 });
+      }
+      g.fillStyle = '#cfe0f0';
+      stars.forEach(function (s) { g.globalAlpha = s.a; g.beginPath(); g.arc(s.x, s.y, s.r, 0, 6.283); g.fill(); });
+      g.globalAlpha = 1;
+
     }
-    g.fillStyle = '#cfe0f0';
-    stars.forEach(function (s) { g.globalAlpha = s.a; g.beginPath(); g.arc(s.x, s.y, s.r, 0, 6.283); g.fill(); });
-    g.globalAlpha = 1;
-
-    ridge = [];
-    for (let x = 0; x <= w + 8; x += 8) {
-      const y = L.ridgeY - Math.sin(x / w * 3.1) * h * 0.012 - Math.sin(x / w * 7.3 + 1.2) * h * 0.006;
-      ridge.push([x, y]);
+    if (!ART.plate(g, 'ridgeFar')) {
+      ridge = [];
+      for (let x = 0; x <= w + 8; x += 8) {
+        const y = L.ridgeY - Math.sin(x / w * 3.1) * h * 0.012 - Math.sin(x / w * 7.3 + 1.2) * h * 0.006;
+        ridge.push([x, y]);
+      }
+      g.fillStyle = C.ridgeFar;
+      g.beginPath(); g.moveTo(0, L.ridgeY + h * 0.06);
+      ridge.forEach(function (p) { g.lineTo(p[0], p[1]); });
+      g.lineTo(w, L.ridgeY + h * 0.06); g.closePath(); g.fill();
     }
-    g.fillStyle = C.ridgeFar;
-    g.beginPath(); g.moveTo(0, L.ridgeY + h * 0.06);
-    ridge.forEach(function (p) { g.lineTo(p[0], p[1]); });
-    g.lineTo(w, L.ridgeY + h * 0.06); g.closePath(); g.fill();
 
-    g.fillStyle = C.ridgeMid;
-    g.beginPath(); g.moveTo(0, L.horizon);
-    for (let x = 0; x <= w + 10; x += 10) {
-      const y = L.horizon - Math.sin(x / w * 2.2 + 0.7) * h * 0.008 - Math.sin(x / w * 5.9) * h * 0.004;
-      g.lineTo(x, y);
+    if (!ART.plate(g, 'ridgeMid')) {
+      g.fillStyle = C.ridgeMid;
+      g.beginPath(); g.moveTo(0, L.horizon);
+      for (let x = 0; x <= w + 10; x += 10) {
+        const y = L.horizon - Math.sin(x / w * 2.2 + 0.7) * h * 0.008 - Math.sin(x / w * 5.9) * h * 0.004;
+        g.lineTo(x, y);
+      }
+      g.lineTo(w, L.horizon + h * 0.05); g.lineTo(0, L.horizon + h * 0.05); g.closePath(); g.fill();
     }
-    g.lineTo(w, L.horizon + h * 0.05); g.lineTo(0, L.horizon + h * 0.05); g.closePath(); g.fill();
 
-    const valley = g.createLinearGradient(0, L.horizon, 0, L.townBase);
-    valley.addColorStop(0, '#0a1728');
-    valley.addColorStop(0.45, '#0b1929');
-    valley.addColorStop(1, '#070e1b');
-    g.fillStyle = valley;
-    g.fillRect(0, L.horizon - 1, w, L.townBase - L.horizon + 2);
+    if (!ART.plate(g, 'pass')) {
+      const valley = g.createLinearGradient(0, L.horizon, 0, L.townBase);
+      valley.addColorStop(0, '#0a1728');
+      valley.addColorStop(0.45, '#0b1929');
+      valley.addColorStop(1, '#070e1b');
+      g.fillStyle = valley;
+      g.fillRect(0, L.horizon - 1, w, L.townBase - L.horizon + 2);
 
-    const low = g.createLinearGradient(0, L.townBase, 0, h);
-    low.addColorStop(0, '#060c17');
-    low.addColorStop(0.35, '#04070f');
-    low.addColorStop(1, '#020409');
-    g.fillStyle = low;
-    g.fillRect(0, L.townBase - 1, w, h - L.townBase + 2);
-
-    trees = [];
-    const band = L.horizon + h * 0.004;
-    for (let i = 0; i < 46; i++) {
-      trees.push({ x: R() * w, y: band + R() * h * 0.006, s: 0.16 + R() * 0.22, near: false });
+      const low = g.createLinearGradient(0, L.townBase, 0, h);
+      low.addColorStop(0, '#060c17');
+      low.addColorStop(0.35, '#04070f');
+      low.addColorStop(1, '#020409');
+      g.fillStyle = low;
+      g.fillRect(0, L.townBase - 1, w, h - L.townBase + 2);
     }
-    for (let i = 0; i < 6; i++) {
-      trees.push({ x: R() * w * 0.16, y: L.horizon + h * 0.012 + R() * h * 0.055, s: 0.55 + R() * 0.55, near: true });
-      trees.push({ x: w - R() * w * 0.16, y: L.horizon + h * 0.012 + R() * h * 0.055, s: 0.55 + R() * 0.55, near: true });
+
+    if (!ART.plate(g, 'treeline')) {
+      trees = [];
+      const band = L.horizon + h * 0.004;
+      for (let i = 0; i < 46; i++) {
+        trees.push({ x: R() * w, y: band + R() * h * 0.006, s: 0.16 + R() * 0.22, near: false });
+      }
+      for (let i = 0; i < 6; i++) {
+        trees.push({ x: R() * w * 0.16, y: L.horizon + h * 0.012 + R() * h * 0.055, s: 0.55 + R() * 0.55, near: true });
+        trees.push({ x: w - R() * w * 0.16, y: L.horizon + h * 0.012 + R() * h * 0.055, s: 0.55 + R() * 0.55, near: true });
+      }
+      const tl = g.createLinearGradient(0, L.horizon - h * 0.012, 0, L.horizon + h * 0.02);
+      tl.addColorStop(0, 'rgba(3,6,11,0.0)');
+      tl.addColorStop(0.45, 'rgba(3,6,11,0.85)');
+      tl.addColorStop(1, 'rgba(3,6,11,1)');
+      g.fillStyle = tl;
+      g.fillRect(0, L.horizon - h * 0.012, w, h * 0.033);
+      trees.sort(function (a, b) { return a.s - b.s; });
+      g.fillStyle = C.tree;
+      trees.forEach(function (t) { pine(g, t.x, t.y, h * 0.055 * t.s); });
     }
-    const tl = g.createLinearGradient(0, L.horizon - h * 0.012, 0, L.horizon + h * 0.02);
-    tl.addColorStop(0, 'rgba(3,6,11,0.0)');
-    tl.addColorStop(0.45, 'rgba(3,6,11,0.85)');
-    tl.addColorStop(1, 'rgba(3,6,11,1)');
-    g.fillStyle = tl;
-    g.fillRect(0, L.horizon - h * 0.012, w, h * 0.033);
-    trees.sort(function (a, b) { return a.s - b.s; });
-    g.fillStyle = C.tree;
-    trees.forEach(function (t) { pine(g, t.x, t.y, h * 0.055 * t.s); });
 
     const pc = document.createElement('canvas');
     pc.width = Math.round(w * dpr); pc.height = Math.round(h * dpr);
@@ -153,6 +163,8 @@ window.W = (function () {
     shade.addColorStop(1, 'rgba(4,7,13,0)');
     g.fillStyle = shade;
     g.fillRect(0, L.horizon, w, h * 0.09);
+    ART.plate(g, 'town');
+    ART.plate(g, 'nearSlope');
   }
 
   function pine(g, x, y, s) {
@@ -204,6 +216,8 @@ window.W = (function () {
   function drawFires(ctx, t, fires, intensity) {
     for (let i = 0; i < fires.length; i++) {
       const f = fires[i];
+      const fl0 = 0.75 + 0.25 * Math.sin(t * 0.006 + i * 2.1);
+      if (ART.sprite(ctx, 'fire', f.x, f.y, w * 0.085, w * 0.085, Math.min(1, intensity * fl0))) continue;
       const fl = 0.75 + 0.25 * Math.sin(t * 0.006 + i * 2.1) + 0.12 * Math.sin(t * 0.017 + i);
       const a = intensity * fl;
       glow(ctx, f.x, f.y, w * 0.055, 'rgba(255,150,60,0.55)', 0.55 * a);
@@ -221,6 +235,7 @@ window.W = (function () {
 
   function drawSill(ctx, t) {
     const y = L.sillY;
+    if (ART.plate(ctx, 'sill')) return;
     const g = ctx.createLinearGradient(0, y - h * 0.012, 0, h);
     g.addColorStop(0, '#080c15');
     g.addColorStop(0.25, '#050810');
@@ -241,6 +256,7 @@ window.W = (function () {
   }
 
   function drawRifle(ctx, t, aim) {
+    if (ART.sprite(ctx, 'rifle', w * 0.28 + (aim.x - w * 0.5) * 0.02, L.sillY + h * 0.115, w * 0.78, h * 0.20)) return;
     const y0 = L.sillY + h * 0.058;
     ctx.save();
     ctx.translate((aim.x - w * 0.5) * 0.03, 0);

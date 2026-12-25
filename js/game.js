@@ -228,6 +228,7 @@
     requestAnimationFrame(frame);
   }
 
+  ART.load();
   resize();
   startNight(1);
   window.__WATCH = G;
