@@ -38,7 +38,9 @@
       G.spawnQ.push({ at: 0.4 + i * (0.85 + Math.random() * 0.5), fire: G.fires[i % G.fires.length] });
     }
     G.speed = cfg.speed;
-    G.state = 'telegraph';
+    G.state = (n === 1) ? 'gate' : 'telegraph';
+    G.teach = (n === 1);
+    G.teachStage = 'gate';
     HUD.swingBell(1);
     if (n === 1) HUD.S.hint = 1;
   }
@@ -103,7 +105,12 @@
   }
 
   function onShot(res) {
+    if (res && res.result === 'tap') {
+      if (G.teach) { G.teachHint = 1; return; }
+      return;
+    }
     if (!spendShot()) return;
+    if (res && res.result === 'kill') { G.teach = false; }
     G.flash = 1;
     HUD.S.hint = 0;
     if (res.target) {
@@ -134,8 +141,9 @@
         return;
       }
       if (G.state === 'over') { startNight(1); return; }
+      if (G.state === 'gate') { G.state = 'telegraph'; G.teachStage = 'play'; return; }
       if (G.state !== 'wave' && G.state !== 'telegraph') return;
-      if (HUD.S.powder <= 0) { G.flash = 1; return; }
+      if (HUD.S.powder <= 0) { G.flash = 1; G.emptyFlash = 1; return; }
       pendingSite = siteAt(x, y);
       if (pendingSite) {
         holdTimer = setTimeout(function () {
@@ -175,6 +183,8 @@
     if (HUD.S.hint > 0 && !A.st.exhaling) HUD.S.hint = Math.max(0, HUD.S.hint - dtReal / 9000);
     if (HUD.S.bell > 0) HUD.S.bell = Math.max(0, HUD.S.bell - dtReal / 900);
     if (G.flash > 0) G.flash = Math.max(0, G.flash - dtReal / 260);
+    if (G.emptyFlash > 0) G.emptyFlash = Math.max(0, G.emptyFlash - dtReal / 900);
+    if (G.teachHint > 0) G.teachHint = Math.max(0, G.teachHint - dtReal / 1200);
     if (G.spend) { G.spend.t += dtReal; if (G.spend.t > 460) G.spend = null; }
 
     if (G.state === 'telegraph') {
@@ -222,6 +232,8 @@
     rifle: function (t) { W.drawRifle(ctx, t, A.st); },
     overlay: function (t) {
       if (G.state !== 'outcome' && G.state !== 'over') A.drawOverlay(ctx, t);
+      if (G.teach && (G.state === 'gate' || G.state === 'telegraph' || G.state === 'wave')) HUD.drawTeach(ctx, t, G.teachStage);
+      if (G.emptyFlash > 0) HUD.drawEmpty(ctx, t, G.emptyFlash);
       if (G.spend) HUD.drawSpend(ctx, G.spend, t);
     },
     nightLabel: function (t) { HUD.drawNightLabel(ctx, t, G.state === 'outcome' ? 0 : 0.9); },

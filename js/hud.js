@@ -37,6 +37,37 @@ window.HUD = (function () {
     ctx.restore();
   }
 
+  function drawTeach(ctx, t, stage) {
+    const w = W.w, h = W.h;
+    const a = 0.55 + 0.25 * Math.sin(t * 0.003);
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(226,232,240,0.92)';
+    ctx.font = '400 ' + Math.round(w * 0.040) + 'px Georgia, serif';
+    const lines = stage === 'gate'
+      ? ['Hold anywhere on a raider.', 'Let the ring close.', 'Release to fire.']
+      : ['Hold on a raider, then let go.', 'A quick tap does nothing.'];
+    lines.forEach(function (ln, i) {
+      ctx.fillText(ln, w / 2, h * 0.375 + i * w * 0.060);
+    });
+    ctx.fillStyle = 'rgba(232,184,119,' + a.toFixed(2) + ')';
+    ctx.font = '600 ' + Math.round(w * 0.026) + 'px Georgia, serif';
+    ctx.fillText(stage === 'gate' ? 'TAP TO BEGIN' : 'ONE CARTRIDGE, ONE RAIDER', w / 2, h * 0.605);
+    ctx.restore();
+  }
+
+  function drawEmpty(ctx, t, v) {
+    if (v <= 0) return;
+    const w = W.w, h = W.h;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, v) * 0.9;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(226,104,63,0.95)';
+    ctx.font = '600 ' + Math.round(w * 0.034) + 'px Georgia, serif';
+    ctx.fillText('EMPTY', w / 2, h * 0.885);
+    ctx.restore();
+  }
+
   function drawPowder(ctx, t) {
     const L = W.L;
     const total = S.maxPowder;
@@ -46,6 +77,13 @@ window.HUD = (function () {
       const alive = i < S.powder;
       if (alive) {
         drawCart(ctx, p.x, p.y, s, 1);
+      } else if (!S.spent[total - 1 - i]) {
+        ctx.save();
+        ctx.globalAlpha = 0.18;
+        ctx.strokeStyle = 'rgba(232,184,119,0.8)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(p.x - s * 0.5, p.y - s * 0.5, s, s * 1.1);
+        ctx.restore();
       } else {
         const sp = S.spent[total - 1 - i];
         if (sp) {
@@ -234,7 +272,7 @@ window.HUD = (function () {
     ctx.restore();
   }
 
-  return { S: S, setNight: setNight, setPowder: setPowder, swingBell: swingBell,
+  return { S: S, drawTeach: drawTeach, drawEmpty: drawEmpty, setNight: setNight, setPowder: setPowder, swingBell: swingBell,
     drawPowder: drawPowder, drawBell: drawBell, drawSites: drawSites,
     drawNightLabel: drawNightLabel, drawHint: drawHint, drawOutcome: drawOutcome,
     drawSpend: drawSpend, cartPos: cartPos };
