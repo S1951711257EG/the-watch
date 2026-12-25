@@ -8,6 +8,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>THE WATCH</title>
 <link rel="stylesheet" href="css/style.css">
+<script>
+// ?render=3d routes to the three.js stack build (render3d/). 2D stays the default.
+if (/[?&]render=3d/.test(location.search)) location.replace('render3d/index.html' + location.hash);
+</script>
+
 </head>
 <body>
 <div id="stage">
