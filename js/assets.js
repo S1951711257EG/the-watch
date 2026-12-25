@@ -2,34 +2,7 @@
 // Nothing here changes the look when a file is missing: every slot falls back to the
 // procedural version in world.js / entities.js / hud.js / aim.js.
 window.ART = (function () {
-  const SLOTS = {
-    // background plates, drawn once into the cached base layer (rect = x,y,w,h as fractions)
-    sky:         { kind: 'plate', rect: [0, 0.00, 1, 0.40] },
-    ridgeFar:    { kind: 'plate', rect: [0, 0.22, 1, 0.16] },
-    ridgeMid:    { kind: 'plate', rect: [0, 0.29, 1, 0.10] },
-    pass:        { kind: 'plate', rect: [0, 0.372, 1, 0.29] },
-    treeline:    { kind: 'plate', rect: [0, 0.340, 1, 0.06] },
-    town:        { kind: 'plate', rect: [0, 0.636, 1, 0.10] },
-    nearSlope:   { kind: 'plate', rect: [0, 0.720, 1, 0.048] },
-    sill:        { kind: 'plate', rect: [0, 0.768, 1, 0.232] },
-    // live sprites
-    fire:        { kind: 'sprite' },
-    raider:      { kind: 'sprite' },
-    house:       { kind: 'sprite' },
-    houseDark:   { kind: 'sprite' },
-    houseBurning:{ kind: 'sprite' },
-    siteStake:   { kind: 'sprite' },
-    siteTrench:  { kind: 'sprite' },
-    siteMine:    { kind: 'sprite' },
-    defStake:    { kind: 'sprite' },
-    defTrench:   { kind: 'sprite' },
-    defMine:     { kind: 'sprite' },
-    cartridge:   { kind: 'sprite' },
-    bell:        { kind: 'sprite' },
-    flask:       { kind: 'sprite' },
-    rifle:       { kind: 'sprite' },
-    reticle:     { kind: 'sprite' }
-  };
+  const SLOTS = (window.THEME && THEME.assets) || {};
   const img = {};
   const status = {};
   let loaded = false;

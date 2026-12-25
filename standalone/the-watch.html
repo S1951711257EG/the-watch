@@ -26,6 +26,78 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
   <canvas id="cv"></canvas>
 </div>
 <script>
+// The look is data. Everything visible reads from here: palette, type, composition,
+// layer order and the asset for each slot. Swap a value or drop a PNG; do not rewrite.
+window.THEME = {
+  palette: {
+    sky0: '#03050b', sky1: '#081426', sky2: '#0d1d33',
+    ridgeFar: '#081120', ridgeMid: '#0a1526', ridgeNear: '#0c1a2c',
+    ground0: '#091223', ground1: '#050a14', tree: '#03060b',
+    raider: '#04060a', sill: '#03050a',
+    fire: '#ffb15a', ember: '#ff8a3c', warm: '#f0a94a',
+    gold: '#e8b877', cold: '#8fb8da', red: '#e2683f',
+    ink: '#e2e8f0', dim: 'rgba(226,232,240,0.62)'
+  },
+  fonts: {
+    display: 'Georgia, "Times New Roman", serif',
+    body: 'Georgia, "Times New Roman", serif'
+  },
+  type: {
+    night: 0.046, title: 0.046, line: 0.040, prompt: 0.026, label: 0.020
+  },
+  tracking: { night: 0.42, label: 0.30 },
+
+  // composition, all fractions of the viewport
+  layout: {
+    horizon: 0.372, pathTop: 0.408, townY: 0.655, townBase: 0.724, sillY: 0.768,
+    houseCount: 9,
+    powder: { x0: 0.315, span: 0.40, y: 0.812, size: 0.036 },
+    bell: { x: 0.135, y: 0.826, r: 0.072 },
+    rifle: { cx: 0.28, cy: 0.883, w: 0.78, h: 0.20 },
+    sites: [
+      { id: 's1', type: 'stake',  x: 0.315, y: 0.612 },
+      { id: 's2', type: 'trench', x: 0.450, y: 0.644 },
+      { id: 's3', type: 'mine',   x: 0.565, y: 0.612 },
+      { id: 's4', type: 'stake',  x: 0.700, y: 0.644 }
+    ]
+  },
+
+  // draw order: every visible thing is a layer, in this order
+  layers: ['sky', 'ridgeFar', 'ridgeMid', 'pass', 'treeline', 'fires', 'town',
+    'houses', 'sites', 'raiders', 'defs', 'nearSlope', 'sill', 'powder', 'bell',
+    'rifle', 'overlay', 'nightLabel', 'outcome'],
+
+  // slot name -> plate rect [x, y, w, h] or sprite box [w, h]
+  assets: {
+    sky:          { kind: 'plate',  rect: [0, 0.00, 1, 0.40] },
+    ridgeFar:     { kind: 'plate',  rect: [0, 0.22, 1, 0.16] },
+    ridgeMid:     { kind: 'plate',  rect: [0, 0.29, 1, 0.10] },
+    pass:         { kind: 'plate',  rect: [0, 0.372, 1, 0.29] },
+    treeline:     { kind: 'plate',  rect: [0, 0.340, 1, 0.06] },
+    town:         { kind: 'plate',  rect: [0, 0.636, 1, 0.10] },
+    nearSlope:    { kind: 'plate',  rect: [0, 0.720, 1, 0.048] },
+    sill:         { kind: 'plate',  rect: [0, 0.768, 1, 0.232] },
+    fire:         { kind: 'sprite', box: [0.085, 0.085] },
+    raider:       { kind: 'sprite', box: [1.50, 2.60], unit: 'raider' },
+    house:        { kind: 'sprite', box: [1.16, 1.72], unit: 'house' },
+    houseBurning: { kind: 'sprite', box: [1.16, 1.80], unit: 'house' },
+    houseDark:    { kind: 'sprite', box: [1.16, 1.72], unit: 'house' },
+    siteStake:    { kind: 'sprite', box: [0.105, 0.045], unit: 'screen' },
+    siteTrench:   { kind: 'sprite', box: [0.115, 0.038], unit: 'screen' },
+    siteMine:     { kind: 'sprite', box: [0.095, 0.050], unit: 'screen' },
+    defStake:     { kind: 'sprite', box: [0.155, 0.045], unit: 'screen' },
+    defTrench:    { kind: 'sprite', box: [0.155, 0.038], unit: 'screen' },
+    defMine:      { kind: 'sprite', box: [0.110, 0.048], unit: 'screen' },
+    cartridge:    { kind: 'sprite', box: [0.030, 0.046], unit: 'screen' },
+    bell:         { kind: 'sprite', box: [0.150, 0.150], unit: 'screen' },
+    flask:        { kind: 'sprite', box: [0.150, 0.150], unit: 'screen' },
+    rifle:        { kind: 'sprite', box: [0.78, 0.20], unit: 'screen' },
+    reticle:      { kind: 'sprite', box: [0.12, 0.12], unit: 'screen' }
+  }
+};
+
+</script>
+<script>
 window.CFG = {
   buildCost: 2,
   breathMs: 2400,
@@ -38,13 +110,14 @@ window.CFG = {
     { cart: 7, raiders: 11, speed: 0.042 },
     { cart: 6, raiders: 14, speed: 0.046 }
   ],
-  sites: [
-    { id: 's1', type: 'stake',  x: 0.315, y: 0.610 },
-    { id: 's2', type: 'trench', x: 0.450, y: 0.642 },
-    { id: 's3', type: 'mine',   x: 0.565, y: 0.610 },
-    { id: 's4', type: 'stake',  x: 0.700, y: 0.642 }
-  ],
-  col: {
+  sites: (window.THEME ? THEME.layout.sites : [
+    { id: 's1', type: 'stake', x: 0.315, y: 0.612 },
+    { id: 's2', type: 'trench', x: 0.450, y: 0.644 },
+    { id: 's3', type: 'mine', x: 0.565, y: 0.612 },
+    { id: 's4', type: 'stake', x: 0.700, y: 0.644 }
+  ]),
+
+  col: (window.THEME ? THEME.palette : {
     sky0: '#03050b', sky1: '#081426', sky2: '#0d1d33',
     ridgeFar: '#081120', ridgeMid: '#0a1526', ridgeNear: '#0c1a2c',
     ground0: '#091223', ground1: '#050a14',
@@ -52,7 +125,7 @@ window.CFG = {
     fire: '#ffb15a', ember: '#ff8a3c', warm: '#f0a94a',
     gold: '#e8b877', cold: '#8fb8da', red: '#e2683f',
     sill: '#03050a'
-  }
+  })
 };
 
 </script>
@@ -61,34 +134,7 @@ window.CFG = {
 // Nothing here changes the look when a file is missing: every slot falls back to the
 // procedural version in world.js / entities.js / hud.js / aim.js.
 window.ART = (function () {
-  const SLOTS = {
-    // background plates, drawn once into the cached base layer (rect = x,y,w,h as fractions)
-    sky:         { kind: 'plate', rect: [0, 0.00, 1, 0.40] },
-    ridgeFar:    { kind: 'plate', rect: [0, 0.22, 1, 0.16] },
-    ridgeMid:    { kind: 'plate', rect: [0, 0.29, 1, 0.10] },
-    pass:        { kind: 'plate', rect: [0, 0.372, 1, 0.29] },
-    treeline:    { kind: 'plate', rect: [0, 0.340, 1, 0.06] },
-    town:        { kind: 'plate', rect: [0, 0.636, 1, 0.10] },
-    nearSlope:   { kind: 'plate', rect: [0, 0.720, 1, 0.048] },
-    sill:        { kind: 'plate', rect: [0, 0.768, 1, 0.232] },
-    // live sprites
-    fire:        { kind: 'sprite' },
-    raider:      { kind: 'sprite' },
-    house:       { kind: 'sprite' },
-    houseDark:   { kind: 'sprite' },
-    houseBurning:{ kind: 'sprite' },
-    siteStake:   { kind: 'sprite' },
-    siteTrench:  { kind: 'sprite' },
-    siteMine:    { kind: 'sprite' },
-    defStake:    { kind: 'sprite' },
-    defTrench:   { kind: 'sprite' },
-    defMine:     { kind: 'sprite' },
-    cartridge:   { kind: 'sprite' },
-    bell:        { kind: 'sprite' },
-    flask:       { kind: 'sprite' },
-    rifle:       { kind: 'sprite' },
-    reticle:     { kind: 'sprite' }
-  };
+  const SLOTS = (window.THEME && THEME.assets) || {};
   const img = {};
   const status = {};
   let loaded = false;
@@ -873,12 +919,12 @@ window.HUD = (function () {
   function swingBell(v) { S.bell = Math.max(S.bell, v); }
 
   function cartPos(i, total) {
-    const L = W.L;
+    const P = (window.THEME && THEME.layout.powder) || { x0: 0.315, span: 0.40, y: 0.812 };
     const n = Math.max(total, 1);
-    const span = Math.min(W.w * 0.44, n * W.w * 0.038);
-    const x0 = W.w * 0.30;
+    const span = Math.min(W.w * P.span, n * W.w * 0.040);
+    const x0 = W.w * P.x0;
     const step = span / Math.max(1, n - 1);
-    return { x: x0 + i * step + W.w * 0.012, y: L.sillY + W.h * 0.042 };
+    return { x: x0 + i * step, y: W.h * P.y };
   }
 
   function drawCart(ctx, x, y, s, a) {
@@ -905,7 +951,7 @@ window.HUD = (function () {
   function drawPowder(ctx, t) {
     const L = W.L;
     const total = S.maxPowder;
-    const s = W.w * 0.034;
+    const s = W.w * ((window.THEME && THEME.layout.powder.size) || 0.036);
     for (let i = 0; i < total; i++) {
       const p = cartPos(i, total);
       const alive = i < S.powder;
@@ -947,63 +993,74 @@ window.HUD = (function () {
     ctx.fillText('B E L L', x, y + r * 1.12);
   }
 
+  function siteObject(ctx, type, x, y, u, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    if (type === 'stake') {
+      ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+      ctx.lineWidth = Math.max(1.4, u * 0.055);
+      for (let i = -1; i <= 1; i++) {
+        const px = x + i * u * 0.30;
+        ctx.beginPath(); ctx.moveTo(px - u * 0.16, y + u * 0.10); ctx.lineTo(px + u * 0.14, y - u * 0.30); ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(206,168,112,0.95)';
+      ctx.lineWidth = Math.max(1.1, u * 0.032);
+      for (let i = -1; i <= 1; i++) {
+        const px = x + i * u * 0.30;
+        ctx.beginPath(); ctx.moveTo(px - u * 0.16, y + u * 0.08); ctx.lineTo(px + u * 0.14, y - u * 0.32); ctx.stroke();
+      }
+    } else if (type === 'trench') {
+      ctx.fillStyle = 'rgba(2,4,9,0.92)';
+      ctx.beginPath(); ctx.ellipse(x, y, u * 0.52, u * 0.16, 0, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = 'rgba(160,130,90,0.55)';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.ellipse(x, y, u * 0.52, u * 0.16, 0, 0, 6.283); ctx.stroke();
+      ctx.strokeStyle = 'rgba(120,96,64,0.7)';
+      ctx.lineWidth = Math.max(1.2, u * 0.05);
+      ctx.beginPath(); ctx.moveTo(x - u * 0.44, y - u * 0.04); ctx.lineTo(x + u * 0.20, y - u * 0.20); ctx.stroke();
+    } else {
+      ctx.strokeStyle = 'rgba(180,150,110,0.85)';
+      ctx.lineWidth = Math.max(1.4, u * 0.045);
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - u * 0.40); ctx.stroke();
+      ctx.fillStyle = 'rgba(196,158,102,0.95)';
+      ctx.beginPath();
+      ctx.moveTo(x - u * 0.20, y - u * 0.34);
+      ctx.quadraticCurveTo(x - u * 0.18, y - u * 0.62, x, y - u * 0.63);
+      ctx.quadraticCurveTo(x + u * 0.18, y - u * 0.62, x + u * 0.20, y - u * 0.34);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(120,150,180,0.30)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x - u * 0.70, y + u * 0.02); ctx.lineTo(x + u * 0.70, y + u * 0.02); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function drawSites(ctx, t) {
     const L = W.L;
     CFG.sites.forEach(function (site) {
       const built = E.S.defs.some(function (d) { return d.x === L.px(site.x) && d.y === L.py(site.y); });
       if (built) return;
       const x = L.px(site.x), y = L.py(site.y);
-      const r = W.w * 0.044;
+      const u = W.w * 0.085;
       const slot = site.type === 'stake' ? 'siteStake' : (site.type === 'trench' ? 'siteTrench' : 'siteMine');
-      if (ART.sprite(ctx, slot, x, y, r * 2.1, r * 2.1, 0.9)) {
-        const cs0 = W.w * 0.011;
-        for (let i = 0; i < CFG.buildCost; i++) {
-          drawCart(ctx, x + (i - (CFG.buildCost - 1) / 2) * cs0 * 1.9, y + r * 1.35, cs0, 0.55);
-        }
-        return;
-      }
-      const pulse = 0.30 + 0.14 * Math.sin(t * 0.003 + site.x * 6);
-      ctx.save();
-      ctx.setLineDash([3, 4]);
-      ctx.strokeStyle = 'rgba(143,184,218,' + pulse.toFixed(2) + ')';
-      ctx.lineWidth = 1.1;
-      ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = 'rgba(143,184,218,0.85)';
-      const g = r * 0.42;
-      if (site.type === 'stake') {
-        ctx.strokeStyle = 'rgba(143,184,218,0.9)';
-        ctx.lineWidth = 1.3;
-        for (let i = -1; i <= 1; i++) {
-          ctx.beginPath();
-          ctx.moveTo(x + i * g * 0.6 - g * 0.2, y + g * 0.4);
-          ctx.lineTo(x + i * g * 0.6 + g * 0.2, y - g * 0.6);
-          ctx.stroke();
-        }
-      } else if (site.type === 'trench') {
-        ctx.beginPath(); ctx.ellipse(x, y, g * 0.9, g * 0.34, 0, 0, 6.283); ctx.fill();
-      } else {
-        ctx.strokeStyle = 'rgba(143,184,218,0.9)';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath(); ctx.moveTo(x, y + g * 0.5); ctx.lineTo(x, y - g * 0.1); ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(x - g * 0.5, y + g * 0.1);
-        ctx.quadraticCurveTo(x, y - g * 0.8, x + g * 0.5, y + g * 0.1);
-        ctx.closePath(); ctx.fill();
+      const pulse = 0.5 + 0.5 * Math.sin(t * 0.0028 + site.x * 5);
+      W.glow(ctx, x, y, u * 1.5, 'rgba(143,184,218,0.10)', 0.5 + 0.35 * pulse);
+      if (!ART.sprite(ctx, slot, x, y - u * 0.14, u * 1.9, u * 0.9, 0.92)) {
+        siteObject(ctx, site.type, x, y, u, 0.82);
       }
       const cs = W.w * 0.011;
       for (let i = 0; i < CFG.buildCost; i++) {
-        drawCart(ctx, x + (i - (CFG.buildCost - 1) / 2) * cs * 1.9, y + r * 1.35, cs, 0.55);
+        drawCart(ctx, x + (i - (CFG.buildCost - 1) / 2) * cs * 2.0, y + u * 0.34, cs, 0.6);
       }
-      ctx.restore();
     });
   }
 
   function drawNightLabel(ctx, t, alpha) {
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.fillStyle = 'rgba(232,184,119,0.62)';
-    ctx.font = '600 ' + Math.round(W.w * 0.042) + 'px Georgia, serif';
+    const T = (window.THEME && THEME.type) || { night: 0.046 };
+    ctx.fillStyle = 'rgba(232,184,119,0.68)';
+    ctx.font = '600 ' + Math.round(W.w * T.night) + 'px ' + ((window.THEME && THEME.fonts.display) || 'Georgia, serif');
     ctx.textAlign = 'left';
     const label = 'N I G H T   ' + (WORDS[S.night] || S.night);
     ctx.fillText(label, W.w * 0.085, W.h * 0.062);
@@ -1263,21 +1320,35 @@ window.HUD = (function () {
     }
   }
 
+  const DRAW = {
+    fires: function (t) {
+      W.drawFires(ctx, t, G.fires, G.intensity * (G.state === 'telegraph' ? 0.55 + 0.45 * G.intensity : 1));
+    },
+    houses: function (t) { E.drawHouses(ctx, t); },
+    sites: function (t) {
+      if (G.state === 'wave' || G.state === 'telegraph') HUD.drawSites(ctx, t);
+    },
+    raiders: function (t) { E.drawRaiders(ctx, t); },
+    defs: function (t) { E.drawDefs(ctx, t); },
+    sill: function (t) { W.drawSill(ctx, t); },
+    powder: function (t) { HUD.drawPowder(ctx, t); },
+    bell: function (t) { HUD.drawBell(ctx, t); },
+    rifle: function (t) { W.drawRifle(ctx, t, A.st); },
+    overlay: function (t) {
+      if (G.state !== 'outcome' && G.state !== 'over') A.drawOverlay(ctx, t);
+    },
+    nightLabel: function (t) { HUD.drawNightLabel(ctx, t, G.state === 'outcome' ? 0 : 0.9); },
+    outcome: function (t) { if (G.state === 'outcome' && G.outcome) HUD.drawOutcome(ctx, G.outcome, t); }
+  };
+
   function render() {
-    const L = W.L, t = G.clock;
+    const t = G.clock;
     W.drawBase(ctx);
-    W.drawFires(ctx, t, G.fires, G.intensity * (G.state === 'telegraph' ? 0.55 + 0.45 * G.intensity : 1));
-    E.drawHouses(ctx, t);
-    E.drawDefs(ctx, t);
-    if (G.state === 'wave' || G.state === 'telegraph') HUD.drawSites(ctx, t);
-    E.drawRaiders(ctx, t);
-    W.drawSill(ctx, t);
-    HUD.drawPowder(ctx, t);
-    HUD.drawBell(ctx, t);
-    W.drawRifle(ctx, t, A.st);
-    if (G.state !== 'outcome' && G.state !== 'over') A.drawOverlay(ctx, t);
-    if (G.state === 'outcome' && G.outcome) HUD.drawOutcome(ctx, G.outcome, t);
-    HUD.drawNightLabel(ctx, t, G.state === 'outcome' ? 0 : 0.9);
+    const order = (window.THEME && THEME.layers) || Object.keys(DRAW);
+    for (let i = 0; i < order.length; i++) {
+      const fn = DRAW[order[i]];
+      if (fn) fn(t);
+    }
     if (HUD.S.hint > 0 && G.state !== 'outcome') HUD.drawHint(ctx, t);
     if (G.flash > 0) {
       ctx.fillStyle = 'rgba(255,120,80,' + (0.05 * G.flash).toFixed(3) + ')';

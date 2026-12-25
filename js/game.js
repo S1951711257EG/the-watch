@@ -195,21 +195,35 @@
     }
   }
 
+  const DRAW = {
+    fires: function (t) {
+      W.drawFires(ctx, t, G.fires, G.intensity * (G.state === 'telegraph' ? 0.55 + 0.45 * G.intensity : 1));
+    },
+    houses: function (t) { E.drawHouses(ctx, t); },
+    sites: function (t) {
+      if (G.state === 'wave' || G.state === 'telegraph') HUD.drawSites(ctx, t);
+    },
+    raiders: function (t) { E.drawRaiders(ctx, t); },
+    defs: function (t) { E.drawDefs(ctx, t); },
+    sill: function (t) { W.drawSill(ctx, t); },
+    powder: function (t) { HUD.drawPowder(ctx, t); },
+    bell: function (t) { HUD.drawBell(ctx, t); },
+    rifle: function (t) { W.drawRifle(ctx, t, A.st); },
+    overlay: function (t) {
+      if (G.state !== 'outcome' && G.state !== 'over') A.drawOverlay(ctx, t);
+    },
+    nightLabel: function (t) { HUD.drawNightLabel(ctx, t, G.state === 'outcome' ? 0 : 0.9); },
+    outcome: function (t) { if (G.state === 'outcome' && G.outcome) HUD.drawOutcome(ctx, G.outcome, t); }
+  };
+
   function render() {
-    const L = W.L, t = G.clock;
+    const t = G.clock;
     W.drawBase(ctx);
-    W.drawFires(ctx, t, G.fires, G.intensity * (G.state === 'telegraph' ? 0.55 + 0.45 * G.intensity : 1));
-    E.drawHouses(ctx, t);
-    E.drawDefs(ctx, t);
-    if (G.state === 'wave' || G.state === 'telegraph') HUD.drawSites(ctx, t);
-    E.drawRaiders(ctx, t);
-    W.drawSill(ctx, t);
-    HUD.drawPowder(ctx, t);
-    HUD.drawBell(ctx, t);
-    W.drawRifle(ctx, t, A.st);
-    if (G.state !== 'outcome' && G.state !== 'over') A.drawOverlay(ctx, t);
-    if (G.state === 'outcome' && G.outcome) HUD.drawOutcome(ctx, G.outcome, t);
-    HUD.drawNightLabel(ctx, t, G.state === 'outcome' ? 0 : 0.9);
+    const order = (window.THEME && THEME.layers) || Object.keys(DRAW);
+    for (let i = 0; i < order.length; i++) {
+      const fn = DRAW[order[i]];
+      if (fn) fn(t);
+    }
     if (HUD.S.hint > 0 && G.state !== 'outcome') HUD.drawHint(ctx, t);
     if (G.flash > 0) {
       ctx.fillStyle = 'rgba(255,120,80,' + (0.05 * G.flash).toFixed(3) + ')';

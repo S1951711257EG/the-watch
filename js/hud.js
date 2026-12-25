@@ -8,12 +8,12 @@ window.HUD = (function () {
   function swingBell(v) { S.bell = Math.max(S.bell, v); }
 
   function cartPos(i, total) {
-    const L = W.L;
+    const P = (window.THEME && THEME.layout.powder) || { x0: 0.315, span: 0.40, y: 0.812 };
     const n = Math.max(total, 1);
-    const span = Math.min(W.w * 0.44, n * W.w * 0.038);
-    const x0 = W.w * 0.30;
+    const span = Math.min(W.w * P.span, n * W.w * 0.040);
+    const x0 = W.w * P.x0;
     const step = span / Math.max(1, n - 1);
-    return { x: x0 + i * step + W.w * 0.012, y: L.sillY + W.h * 0.042 };
+    return { x: x0 + i * step, y: W.h * P.y };
   }
 
   function drawCart(ctx, x, y, s, a) {
@@ -40,7 +40,7 @@ window.HUD = (function () {
   function drawPowder(ctx, t) {
     const L = W.L;
     const total = S.maxPowder;
-    const s = W.w * 0.034;
+    const s = W.w * ((window.THEME && THEME.layout.powder.size) || 0.036);
     for (let i = 0; i < total; i++) {
       const p = cartPos(i, total);
       const alive = i < S.powder;
@@ -82,63 +82,74 @@ window.HUD = (function () {
     ctx.fillText('B E L L', x, y + r * 1.12);
   }
 
+  function siteObject(ctx, type, x, y, u, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    if (type === 'stake') {
+      ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+      ctx.lineWidth = Math.max(1.4, u * 0.055);
+      for (let i = -1; i <= 1; i++) {
+        const px = x + i * u * 0.30;
+        ctx.beginPath(); ctx.moveTo(px - u * 0.16, y + u * 0.10); ctx.lineTo(px + u * 0.14, y - u * 0.30); ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(206,168,112,0.95)';
+      ctx.lineWidth = Math.max(1.1, u * 0.032);
+      for (let i = -1; i <= 1; i++) {
+        const px = x + i * u * 0.30;
+        ctx.beginPath(); ctx.moveTo(px - u * 0.16, y + u * 0.08); ctx.lineTo(px + u * 0.14, y - u * 0.32); ctx.stroke();
+      }
+    } else if (type === 'trench') {
+      ctx.fillStyle = 'rgba(2,4,9,0.92)';
+      ctx.beginPath(); ctx.ellipse(x, y, u * 0.52, u * 0.16, 0, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = 'rgba(160,130,90,0.55)';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.ellipse(x, y, u * 0.52, u * 0.16, 0, 0, 6.283); ctx.stroke();
+      ctx.strokeStyle = 'rgba(120,96,64,0.7)';
+      ctx.lineWidth = Math.max(1.2, u * 0.05);
+      ctx.beginPath(); ctx.moveTo(x - u * 0.44, y - u * 0.04); ctx.lineTo(x + u * 0.20, y - u * 0.20); ctx.stroke();
+    } else {
+      ctx.strokeStyle = 'rgba(180,150,110,0.85)';
+      ctx.lineWidth = Math.max(1.4, u * 0.045);
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - u * 0.40); ctx.stroke();
+      ctx.fillStyle = 'rgba(196,158,102,0.95)';
+      ctx.beginPath();
+      ctx.moveTo(x - u * 0.20, y - u * 0.34);
+      ctx.quadraticCurveTo(x - u * 0.18, y - u * 0.62, x, y - u * 0.63);
+      ctx.quadraticCurveTo(x + u * 0.18, y - u * 0.62, x + u * 0.20, y - u * 0.34);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(120,150,180,0.30)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x - u * 0.70, y + u * 0.02); ctx.lineTo(x + u * 0.70, y + u * 0.02); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function drawSites(ctx, t) {
     const L = W.L;
     CFG.sites.forEach(function (site) {
       const built = E.S.defs.some(function (d) { return d.x === L.px(site.x) && d.y === L.py(site.y); });
       if (built) return;
       const x = L.px(site.x), y = L.py(site.y);
-      const r = W.w * 0.044;
+      const u = W.w * 0.085;
       const slot = site.type === 'stake' ? 'siteStake' : (site.type === 'trench' ? 'siteTrench' : 'siteMine');
-      if (ART.sprite(ctx, slot, x, y, r * 2.1, r * 2.1, 0.9)) {
-        const cs0 = W.w * 0.011;
-        for (let i = 0; i < CFG.buildCost; i++) {
-          drawCart(ctx, x + (i - (CFG.buildCost - 1) / 2) * cs0 * 1.9, y + r * 1.35, cs0, 0.55);
-        }
-        return;
-      }
-      const pulse = 0.30 + 0.14 * Math.sin(t * 0.003 + site.x * 6);
-      ctx.save();
-      ctx.setLineDash([3, 4]);
-      ctx.strokeStyle = 'rgba(143,184,218,' + pulse.toFixed(2) + ')';
-      ctx.lineWidth = 1.1;
-      ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = 'rgba(143,184,218,0.85)';
-      const g = r * 0.42;
-      if (site.type === 'stake') {
-        ctx.strokeStyle = 'rgba(143,184,218,0.9)';
-        ctx.lineWidth = 1.3;
-        for (let i = -1; i <= 1; i++) {
-          ctx.beginPath();
-          ctx.moveTo(x + i * g * 0.6 - g * 0.2, y + g * 0.4);
-          ctx.lineTo(x + i * g * 0.6 + g * 0.2, y - g * 0.6);
-          ctx.stroke();
-        }
-      } else if (site.type === 'trench') {
-        ctx.beginPath(); ctx.ellipse(x, y, g * 0.9, g * 0.34, 0, 0, 6.283); ctx.fill();
-      } else {
-        ctx.strokeStyle = 'rgba(143,184,218,0.9)';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath(); ctx.moveTo(x, y + g * 0.5); ctx.lineTo(x, y - g * 0.1); ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(x - g * 0.5, y + g * 0.1);
-        ctx.quadraticCurveTo(x, y - g * 0.8, x + g * 0.5, y + g * 0.1);
-        ctx.closePath(); ctx.fill();
+      const pulse = 0.5 + 0.5 * Math.sin(t * 0.0028 + site.x * 5);
+      W.glow(ctx, x, y, u * 1.5, 'rgba(143,184,218,0.10)', 0.5 + 0.35 * pulse);
+      if (!ART.sprite(ctx, slot, x, y - u * 0.14, u * 1.9, u * 0.9, 0.92)) {
+        siteObject(ctx, site.type, x, y, u, 0.82);
       }
       const cs = W.w * 0.011;
       for (let i = 0; i < CFG.buildCost; i++) {
-        drawCart(ctx, x + (i - (CFG.buildCost - 1) / 2) * cs * 1.9, y + r * 1.35, cs, 0.55);
+        drawCart(ctx, x + (i - (CFG.buildCost - 1) / 2) * cs * 2.0, y + u * 0.34, cs, 0.6);
       }
-      ctx.restore();
     });
   }
 
   function drawNightLabel(ctx, t, alpha) {
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.fillStyle = 'rgba(232,184,119,0.62)';
-    ctx.font = '600 ' + Math.round(W.w * 0.042) + 'px Georgia, serif';
+    const T = (window.THEME && THEME.type) || { night: 0.046 };
+    ctx.fillStyle = 'rgba(232,184,119,0.68)';
+    ctx.font = '600 ' + Math.round(W.w * T.night) + 'px ' + ((window.THEME && THEME.fonts.display) || 'Georgia, serif');
     ctx.textAlign = 'left';
     const label = 'N I G H T   ' + (WORDS[S.night] || S.night);
     ctx.fillText(label, W.w * 0.085, W.h * 0.062);

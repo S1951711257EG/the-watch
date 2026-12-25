@@ -10,6 +10,14 @@ Four nights, each harder.
 Static, no build step: open `index.html` (works from `file://` or any static host).
 `standalone/the-watch.html` is the same game as a single self-contained file.
 
+## Look
+
+The look is data: `js/theme.js` holds the palette, the fonts, the type scale, the composition
+(horizon, path, town line, sill line, powder row, bell, rifle, the four sites) and the draw order,
+plus the asset slot for every element. Dropping a PNG into `assets/` replaces that element's
+placeholder; `assets/README.md` lists the slot names and sizes. A further art pass is a file swap
+or a theme edit, not a rewrite.
+
 ## Structure
 
 - `js/config.js` — nights, cartridges per night, site positions, palette
