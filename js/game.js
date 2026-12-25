@@ -265,6 +265,7 @@
     if (dt > 60) dt = 60;
     if (dt < 0) dt = 0;
     G.lastDt = dt;
+    if (window.PERF) PERF.frame(dt);
     step(dt);
     render();
     requestAnimationFrame(frame);
