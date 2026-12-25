@@ -1,0 +1,219 @@
+(function () {
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d', { alpha: false });
+  let W0 = 0, H0 = 0, dpr = 1;
+  const G = {
+    state: 'idle', t: 0, night: 0, clock: 0, telegraph: 0, clearT: 0,
+    fires: [], intensity: 0, spawnQ: [], spawnT: 0, killed: 0, lost: 0,
+    outcome: null, nightStartPowder: 0, flash: 0, lastT: 0
+  };
+
+  function resize() {
+    W0 = Math.max(280, window.innerWidth);
+    H0 = Math.max(420, window.innerHeight);
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.round(W0 * dpr);
+    cv.height = Math.round(H0 * dpr);
+    cv.style.width = W0 + 'px';
+    cv.style.height = H0 + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    W.resize(W0, H0, dpr);
+    A.st.x = W.L.cx; A.st.y = W.L.py(0.52);
+  }
+
+  function startNight(n) {
+    G.night = n;
+    const cfg = CFG.nights[Math.min(n - 1, CFG.nights.length - 1)];
+    E.reset();
+    HUD.setNight(n, cfg.cart);
+    HUD.S.outcome = null;
+    HUD.S.spent = [];
+    A.reset();
+    G.fires = W.firePositions(cfg.raiders);
+    G.intensity = 0;
+    G.telegraph = 0;
+    G.killed = 0; G.lost = 0; G.clearT = 0; G.spawnT = 0;
+    G.spawnQ = [];
+    for (let i = 0; i < cfg.raiders; i++) {
+      G.spawnQ.push({ at: 0.4 + i * (0.85 + Math.random() * 0.5), fire: G.fires[i % G.fires.length] });
+    }
+    G.speed = cfg.speed;
+    G.state = 'telegraph';
+    HUD.swingBell(1);
+    if (n === 1) HUD.S.hint = 1;
+  }
+
+  function spendShot() {
+    if (HUD.S.powder <= 0) return false;
+    HUD.S.powder--;
+    HUD.S.spent.push({ t: 0 });
+    return true;
+  }
+
+  function buildAt(x, y) {
+    const L = W.L;
+    let hit = null;
+    CFG.sites.forEach(function (s) {
+      const sx = L.px(s.x), sy = L.py(s.y);
+      const d = Math.hypot(sx - x, sy - y);
+      if (d < W.w * 0.085) hit = s;
+    });
+    if (!hit) return false;
+    const built = E.S.defs.some(function (d) { return d.x === L.px(hit.x) && d.y === L.py(hit.y); });
+    if (built) return true;
+    if (HUD.S.powder < CFG.buildCost) { G.flash = 1; return true; }
+    for (let i = 0; i < CFG.buildCost; i++) {
+      HUD.S.powder--;
+      HUD.S.spent.push({ t: 0 });
+    }
+    E.addDef(hit);
+    return true;
+  }
+
+  function nightLines() {
+    const cfg = CFG.nights[Math.min(G.night - 1, CFG.nights.length - 1)];
+    const spent = HUD.S.maxPowder - HUD.S.powder;
+    const lines = [];
+    if (G.lost === 0) lines.push('No house was lost.');
+    else if (G.lost === 1) lines.push('One house stands dark.');
+    else lines.push(G.lost + ' houses stand dark.');
+    lines.push(G.killed + ' of them fell on the pass.');
+    if (HUD.S.powder === 0) lines.push('The sill is empty.');
+    else if (HUD.S.powder === 1) lines.push('One cartridge left on the sill.');
+    else lines.push(HUD.S.powder + ' cartridges left on the sill.');
+    return { title: 'N I G H T   ' + ['', 'ONE', 'TWO', 'THREE', 'FOUR'][G.night], lines: lines,
+      prompt: G.night >= 4 ? 'TAP TO BEGIN AGAIN' : 'TAP TO TAKE UP THE WATCH', t: 0 };
+  }
+
+  function endNight() {
+    G.state = 'outcome';
+    G.outcome = nightLines();
+    HUD.S.outcome = G.outcome;
+  }
+
+  function onShot(res) {
+    if (!spendShot()) return;
+    G.flash = 1;
+    HUD.S.hint = 0;
+    if (res.target) {
+      if (res.result === 'kill' && res.target.state === 'walk') {
+        res.target.state = 'fall'; res.target.t = 0; G.killed++;
+      } else if (res.result === 'graze' && res.target.state === 'walk') {
+        res.target.stag = 1;
+      }
+    }
+  }
+
+  function pointer(e, kind) {
+    const r = cv.getBoundingClientRect();
+    const x = (e.clientX - r.left), y = (e.clientY - r.top);
+    if (kind === 'down') {
+      if (G.state === 'outcome') {
+        if (G.outcome && G.outcome.t > 500) {
+          if (G.night >= 4) { G.state = 'over'; }
+          else startNight(G.night + 1);
+        }
+        return;
+      }
+      if (G.state === 'over') { startNight(1); return; }
+      if (G.state !== 'wave' && G.state !== 'telegraph') return;
+      if (buildAt(x, y)) return;
+      if (HUD.S.powder <= 0) { G.flash = 1; return; }
+      A.press(x, y);
+    } else if (kind === 'move') {
+      if (A.st.exhaling) {
+        A.st.px = x; A.st.py = y;
+        A.st.target = null;
+      }
+    } else if (kind === 'up') {
+      if (A.st.exhaling) {
+        const res = A.release();
+        if (res) onShot(res);
+      }
+    }
+  }
+
+  cv.addEventListener('pointerdown', function (e) { cv.setPointerCapture(e.pointerId); pointer(e, 'down'); e.preventDefault(); });
+  cv.addEventListener('pointermove', function (e) { pointer(e, 'move'); e.preventDefault(); });
+  cv.addEventListener('pointerup', function (e) { pointer(e, 'up'); e.preventDefault(); });
+  cv.addEventListener('pointercancel', function (e) { pointer(e, 'up'); });
+  cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', function () { setTimeout(resize, 120); });
+
+  function step(dtReal) {
+    const dt = dtReal * (A.st.exhaling ? CFG.slow : 1);
+    G.clock += dt;
+    A.update(dtReal);
+    HUD.S.spent.forEach(function (s) { s.t += dtReal; });
+    if (HUD.S.hint > 0 && !A.st.exhaling) HUD.S.hint = Math.max(0, HUD.S.hint - dtReal / 9000);
+    if (HUD.S.bell > 0) HUD.S.bell = Math.max(0, HUD.S.bell - dtReal / 900);
+    if (G.flash > 0) G.flash = Math.max(0, G.flash - dtReal / 260);
+
+    if (G.state === 'telegraph') {
+      G.telegraph += dtReal;
+      G.intensity = Math.min(1, G.telegraph / 1800);
+      if (G.telegraph > 2200) { G.state = 'wave'; G.spawnT = 0; }
+    } else if (G.state === 'wave') {
+      G.intensity = 1;
+      G.spawnT += dt;
+      while (G.spawnQ.length && G.spawnQ[0].at <= G.spawnT) {
+        const s = G.spawnQ.shift();
+        E.spawnRaider(s.fire.x);
+      }
+    } else if (G.state === 'outcome') {
+      if (G.outcome) G.outcome.t += dtReal;
+    }
+
+    if (G.state === 'wave' || G.state === 'telegraph') {
+      E.update(dt / 1000, G.speed);
+      E.S.events.forEach(function (ev) {
+        if (ev.type === 'burn') { G.lost++; HUD.swingBell(1); }
+        if (ev.type === 'mine') HUD.swingBell(0.7);
+      });
+      E.S.events.length = 0;
+      if (G.state === 'wave' && G.spawnQ.length === 0 && E.S.raiders.length === 0) {
+        G.clearT += dtReal;
+        if (G.clearT > 900) endNight();
+      }
+    }
+  }
+
+  function render() {
+    const L = W.L, t = G.clock;
+    W.drawBase(ctx);
+    W.drawFires(ctx, t, G.fires, G.intensity * (G.state === 'telegraph' ? 0.55 + 0.45 * G.intensity : 1));
+    E.drawHouses(ctx, t);
+    E.drawDefs(ctx, t);
+    if (G.state === 'wave' || G.state === 'telegraph') HUD.drawSites(ctx, t);
+    E.drawRaiders(ctx, t);
+    W.drawSill(ctx, t);
+    HUD.drawPowder(ctx, t);
+    HUD.drawBell(ctx, t);
+    W.drawRifle(ctx, t, A.st);
+    A.drawOverlay(ctx, t);
+    if (G.state === 'outcome' && G.outcome) HUD.drawOutcome(ctx, G.outcome, t);
+    HUD.drawNightLabel(ctx, t, G.state === 'outcome' ? 0 : 0.9);
+    if (HUD.S.hint > 0 && G.state !== 'outcome') HUD.drawHint(ctx, t);
+    if (G.flash > 0) {
+      ctx.fillStyle = 'rgba(255,120,80,' + (0.05 * G.flash).toFixed(3) + ')';
+      ctx.fillRect(0, 0, W.w, W.h);
+    }
+  }
+
+  function frame(ts) {
+    if (!G.lastT) G.lastT = ts;
+    let dt = ts - G.lastT;
+    G.lastT = ts;
+    if (dt > 60) dt = 60;
+    if (dt < 0) dt = 0;
+    step(dt);
+    render();
+    requestAnimationFrame(frame);
+  }
+
+  resize();
+  startNight(1);
+  window.__WATCH = G;
+  requestAnimationFrame(frame);
+})();
