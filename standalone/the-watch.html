@@ -992,24 +992,26 @@ window.HUD = (function () {
     return true;
   }
 
-  function buildAt(x, y) {
+  function siteAt(x, y) {
     const L = W.L;
     let hit = null;
     CFG.sites.forEach(function (s) {
       const sx = L.px(s.x), sy = L.py(s.y);
-      const d = Math.hypot(sx - x, sy - y);
-      if (d < W.w * 0.085) hit = s;
+      if (Math.hypot(sx - x, sy - y) < W.w * 0.075) hit = s;
     });
-    if (!hit) return false;
+    if (!hit) return null;
     const built = E.S.defs.some(function (d) { return d.x === L.px(hit.x) && d.y === L.py(hit.y); });
-    if (built) return true;
-    if (HUD.S.powder < CFG.buildCost) { G.flash = 1; return true; }
+    return built ? null : hit;
+  }
+
+  function buildSite(site) {
+    if (!site) return;
+    if (HUD.S.powder < CFG.buildCost) { G.flash = 1; return; }
     for (let i = 0; i < CFG.buildCost; i++) {
       HUD.S.powder--;
       HUD.S.spent.push({ t: 0 });
     }
-    E.addDef(hit);
-    return true;
+    E.addDef(site);
   }
 
   function nightLines() {
@@ -1046,28 +1048,42 @@ window.HUD = (function () {
     }
   }
 
+  let downAt = 0, downX = 0, downY = 0, pendingSite = null, holdTimer = null;
+
+  function cancelHold() {
+    if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+  }
+
   function pointer(e, kind) {
     const r = cv.getBoundingClientRect();
     const x = (e.clientX - r.left), y = (e.clientY - r.top);
     if (kind === 'down') {
+      downAt = performance.now(); downX = x; downY = y;
       if (G.state === 'outcome') {
         if (G.outcome && G.outcome.t > 500) {
-          if (G.night >= 4) { G.state = 'over'; }
-          else startNight(G.night + 1);
+          if (G.night >= 4) { G.state = 'over'; } else startNight(G.night + 1);
         }
         return;
       }
       if (G.state === 'over') { startNight(1); return; }
       if (G.state !== 'wave' && G.state !== 'telegraph') return;
-      if (buildAt(x, y)) return;
       if (HUD.S.powder <= 0) { G.flash = 1; return; }
-      A.press(x, y);
-    } else if (kind === 'move') {
-      if (A.st.exhaling) {
-        A.st.px = x; A.st.py = y;
-        A.st.target = null;
+      pendingSite = siteAt(x, y);
+      if (pendingSite) {
+        holdTimer = setTimeout(function () {
+          holdTimer = null; pendingSite = null; A.press(x, y);
+        }, 170);
+      } else {
+        A.press(x, y);
       }
+    } else if (kind === 'move') {
+      if (pendingSite && Math.hypot(x - downX, y - downY) > 12) {
+        cancelHold(); pendingSite = null; A.press(x, y);
+      }
+      if (A.st.exhaling) { A.st.px = x; A.st.py = y; A.st.target = null; }
     } else if (kind === 'up') {
+      cancelHold();
+      if (pendingSite) { const s = pendingSite; pendingSite = null; buildSite(s); return; }
       if (A.st.exhaling) {
         const res = A.release();
         if (res) onShot(res);
@@ -1133,7 +1149,7 @@ window.HUD = (function () {
     HUD.drawPowder(ctx, t);
     HUD.drawBell(ctx, t);
     W.drawRifle(ctx, t, A.st);
-    A.drawOverlay(ctx, t);
+    if (G.state !== 'outcome' && G.state !== 'over') A.drawOverlay(ctx, t);
     if (G.state === 'outcome' && G.outcome) HUD.drawOutcome(ctx, G.outcome, t);
     HUD.drawNightLabel(ctx, t, G.state === 'outcome' ? 0 : 0.9);
     if (HUD.S.hint > 0 && G.state !== 'outcome') HUD.drawHint(ctx, t);
@@ -1157,6 +1173,7 @@ window.HUD = (function () {
   resize();
   startNight(1);
   window.__WATCH = G;
+  window.__WATCH.startNight = startNight;
   requestAnimationFrame(frame);
 })();
 
