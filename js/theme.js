@@ -19,6 +19,9 @@ window.THEME = {
   },
   tracking: { night: 0.42, label: 0.30 },
 
+  // camera locked to the 2D frame: horizon, town line and treeline land on the
+  // fractions the 2D design used, so the 3D inherits that framing
+  camera: { fov: 20, height: 10, horizon: 0.372, townLine: 0.655, treeline: 0.375, sillLine: 0.768, near: 0.05, far: 4000 },
   fog: '#060b14',
   lights: { ambient: 0x1a2534, ambientIntensity: 0.75, sky: 0x223a55, ground: 0x04060a,
     hemiIntensity: 0.55, moon: 0x9fc4e8, moonIntensity: 0.55, torch: 0xffa64a, torchIntensity: 5.5, torchCap: 4 },

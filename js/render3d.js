@@ -101,12 +101,22 @@ function build() {
   renderer.toneMappingExposure = 1.15;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(new THREE.Color(pal.fog || '#04070d').getHex(), 0.0038);
+  scene.fog = new THREE.FogExp2(new THREE.Color(pal.fog || '#04070d').getHex(), 0.0012);
   scene.background = new THREE.Color('#050a14');
 
-  const camera = new THREE.PerspectiveCamera(44, 1, 0.02, 4000);
-  camera.position.set(0, 7.5, 0);
-  camera.lookAt(0, 2.2, -100);
+  const CAM = theme.camera || { fov: 20, height: 10, horizon: 0.372, near: 0.05, far: 4000 };
+  const camera = new THREE.PerspectiveCamera(CAM.fov, 1, CAM.near, CAM.far);
+  const fovRad = CAM.fov * Math.PI / 180;
+  const pitch = (0.5 - CAM.horizon) * fovRad;          // down-tilt that puts the horizon at `horizon`
+  camera.position.set(0, CAM.height, 0);
+  camera.rotation.set(-pitch, 0, 0);
+  // ground distance for a screen fraction, from the same rig
+  const distAt = (y) => {
+    const ang = pitch + (y - 0.5) * fovRad;
+    if (ang <= 0.001) return CAM.far;
+    return Math.min(CAM.far, CAM.height / Math.tan(ang));
+  };
+  W3.distAt = distAt; W3.pitch = pitch; W3.fovRad = fovRad; W3.CAM = CAM;
 
   // lights: low ambient + cold sky + a moon term. Point lights are capped in frame().
   scene.add(camera);
@@ -141,11 +151,11 @@ function build() {
     g.fillStyle = hz; g.fillRect(0, 0, w, h);
   });
   const pass = new THREE.Mesh(
-    new THREE.PlaneGeometry(190, 900),
+    new THREE.PlaneGeometry(200, 1400),
     new THREE.MeshBasicMaterial({ map: passTex, transparent: true, depthWrite: false, opacity: 0.85 })
   );
   pass.rotation.x = -Math.PI / 2;
-  pass.position.set(0, 0.04, -430);
+  pass.position.set(0, 0.04, -520);
   scene.add(pass);
 
   // far ridges: three silhouette plates in fog
@@ -160,21 +170,22 @@ function build() {
     shape.closePath();
     return new THREE.ShapeGeometry(shape);
   };
-  [[-900, 34, -20, 0x081120], [-700, 46, -28, 0x0a1526], [-520, 58, -34, 0x0c1a2c]].forEach(([z, amp, base, col]) => {
+  [[2.6, 34, -20, 0x081120], [2.0, 46, -28, 0x0a1526], [1.45, 58, -34, 0x0c1a2c]].forEach(([k, amp, base, col]) => {
+    const z = -900 * k;
     const m = new THREE.Mesh(ridgeGeo(z, amp, base), new THREE.MeshBasicMaterial({ color: col, fog: true }));
     m.position.set(0, 0, z);
     scene.add(m);
   });
 
   // treeline: instanced cones
-  const treeGeo = new THREE.ConeGeometry(3.4, 16, 5);
+  const treeGeo = new THREE.ConeGeometry(14, 70, 5);
   const treeMat = new THREE.MeshStandardMaterial({ color: 0x04070c, roughness: 1 });
   const TREES = 110;
   const trees = new THREE.InstancedMesh(treeGeo, treeMat, TREES);
   const rr = rnd(7);
   const dummy = new THREE.Object3D();
   for (let i = 0; i < TREES; i++) {
-    dummy.position.set((rr() - 0.5) * 900, 7.0, -300 - rr() * 120);
+    dummy.position.set((rr() - 0.5) * 2400, 7.0, -880 - rr() * 120);
     const s = 0.6 + rr() * 0.8;
     dummy.scale.set(s, s, s);
     dummy.rotation.y = rr() * 3;
@@ -203,32 +214,32 @@ function build() {
   }
 
   // sill, cartridges, bell, rifle
-  const sill = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.10, 1.4), new THREE.MeshStandardMaterial({ color: 0x05070c, roughness: 1 }));
-  sill.position.set(0, -0.62, -1.05);
+  const sill = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.16, 2.6), new THREE.MeshStandardMaterial({ color: 0x05070c, roughness: 1 }));
+  sill.position.set(0, -0.78, -2.3);
   camera.add(sill);
 
   const brass = new THREE.MeshStandardMaterial({ color: 0xc9973f, roughness: 0.45, metalness: 0.6, emissive: 0x2a1c08, emissiveIntensity: 0.6 });
   const carts = [];
   for (let i = 0; i < 10; i++) {
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.055, 8), brass);
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.08, 8), brass);
     c.rotation.z = Math.PI / 2;
-    c.position.set(-0.50 + i * 0.098, -0.30, -0.86);
+    c.position.set(-0.62 + i * 0.115, -0.56, -2.05);
     camera.add(c);
     carts.push(c);
   }
 
   const bellMat = new THREE.MeshStandardMaterial({ color: 0xb98f4d, roughness: 0.35, metalness: 0.8, emissive: 0x140d04, emissiveIntensity: 1 });
-  const bell = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.12, 12, 1, true), bellMat);
-  bell.position.set(-0.60, -0.26, -0.80);
+  const bell = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.18, 12, 1, true), bellMat);
+  bell.position.set(-0.74, -0.50, -2.0);
   camera.add(bell);
 
   const rifleMat = new THREE.MeshStandardMaterial({ color: 0x0b0f16, roughness: 0.6, metalness: 0.4 });
-  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, 1.5, 8), rifleMat);
-  barrel.position.set(-0.24, -0.22, -0.62);
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.02, 2.6, 8), rifleMat);
+  barrel.position.set(-0.30, -0.44, -1.7);
   barrel.rotation.set(Math.PI / 2 - 0.06, 0, -0.40);
   camera.add(barrel);
-  const stock = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.06, 0.09), new THREE.MeshStandardMaterial({ color: 0x241a12, roughness: 0.85 }));
-  stock.position.set(-0.62, -0.30, -0.70);
+  const stock = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.10, 0.15), new THREE.MeshStandardMaterial({ color: 0x241a12, roughness: 0.85 }));
+  stock.position.set(-0.78, -0.56, -1.9);
   stock.rotation.z = -0.28;
   camera.add(stock);
 
@@ -313,9 +324,13 @@ function build() {
 function groundAt(nx, ny) {
   const { camera, ray, ndc, plane } = W3;
   ndc.set(nx * 2 - 1, -(ny * 2 - 1));
+  camera.updateMatrixWorld(true);
   ray.setFromCamera(ndc, camera);
   const p = new THREE.Vector3();
-  if (!ray.ray.intersectPlane(plane, p)) return null;
+  const hit = ray.ray.intersectPlane(plane, p);
+  if (!hit) return null;
+  const d = Math.hypot(p.x - camera.position.x, p.z - camera.position.z);
+  if (d > 900) { const k = 900 / d; p.x = camera.position.x + (p.x - camera.position.x) * k; p.z = camera.position.z + (p.z - camera.position.z) * k; }
   return p;
 }
 
@@ -350,8 +365,7 @@ function frame(G, A, E, HUD, t, dt) {
     const p = groundAt(r.x / w, r.y / h);
     if (!p) { sp.visible = false; return; }
     sp.position.set(p.x, 1.05, p.z);
-    const scale = 1.0 + Math.max(0, (p.z + 40) * 0.004);
-    sp.scale.set(1.05 * scale, 2.1 * scale, 1);
+    sp.scale.set(1.1, 2.2, 1);
     sp.material.opacity = r.state === 'walk' ? 1 : Math.max(0, 1 - r.t / 1.2);
     sp.visible = true;
     if (r.state === 'walk') walkers.push({ r, p });
@@ -435,12 +449,12 @@ function frame(G, A, E, HUD, t, dt) {
   const exT = ex * (1 - A.st.breath);
   const sway = 0.012;
   camera.position.x = Math.sin(t * 0.00042) * sway * 3 + Math.sin(t * 0.0011) * sway;
-  camera.position.y = 7.5 + Math.sin(t * 0.00061) * 0.05 - exT * 0.04;
+  camera.position.y = CAM.height + Math.sin(t * 0.00061) * 0.05 - exT * 0.04;
   camera.position.z = -exT * 0.35;
   const kick = A.st.shot ? Math.max(0, 1 - A.st.shot.t / 260) : 0;
-  camera.rotation.x = -0.0530 + Math.sin(t * 0.00037) * 0.003 + kick * 0.012;
+  camera.rotation.x = -pitch + Math.sin(t * 0.00037) * 0.003 + kick * 0.012;
   camera.rotation.y = Math.sin(t * 0.00029) * 0.004;
-  const targetFov = 44 - exT * 10;
+  const targetFov = CAM.fov - exT * 6;
   camera.fov += (targetFov - camera.fov) * Math.min(1, dt / 90);
   camera.updateProjectionMatrix();
 
