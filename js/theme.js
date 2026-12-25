@@ -22,6 +22,10 @@ window.THEME = {
   // camera locked to the 2D frame: horizon, town line and treeline land on the
   // fractions the 2D design used, so the 3D inherits that framing
   camera: { fov: 20, height: 10, horizon: 0.372, townLine: 0.655, treeline: 0.375, sillLine: 0.768, near: 0.05, far: 4000 },
+  // which pack the model slots resolve against, and which camera frame is active
+  pack: 'assets/models.json',
+  cameraMode: 'ridge',   // 'ridge' (our framing) or 'iso' (the comparison frame)
+
   // injected render modules; delete a path to fall back to the inline default
   modules: { world: '', light: '', post: '', camera: '' },
   fog: '#060b14',

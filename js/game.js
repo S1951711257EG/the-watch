@@ -221,15 +221,28 @@
   function render() {
     const t = G.clock;
     const hud = (window.THEME && THEME.hudLayers) || ['overlay', 'nightLabel', 'outcome'];
+    let drew3D = false;
     if (use3D && R3 && R3.W3.ready) {
       ctx.clearRect(0, 0, W.w, W.h);
-      try { R3.frame(G, A, E, HUD, t, G.lastDt || 16); } catch (e) { window.__ferr = String(e && e.message || e); }
+      try {
+        R3.frame(G, A, E, HUD, t, G.lastDt || 16);
+        drew3D = true;
+        window.__fcount = (window.__fcount || 0) + 1;
+      } catch (e) {
+        window.__ferr = String((e && e.message) || e);
+        if (!window.__boot) window.__boot = {};
+        window.__boot.path = '2d';
+        window.__boot.reason = 'frame threw: ' + window.__ferr;
+        use3D = false;
+        console.warn('3D frame threw, dropping to 2D:', window.__ferr);
+      }
+    }
+    if (!drew3D) {
       A.noVignette = true;
       for (let i = 0; i < hud.length; i++) {
         const fn = DRAW[hud[i]];
         if (fn) fn(t);
       }
-    } else {
       A.noVignette = false;
       W.drawBase(ctx);
       const order = (window.THEME && THEME.layers) || Object.keys(DRAW);
@@ -259,14 +272,22 @@
 
   ART.load();
   resize();
+  window.__boot = { path: 'pending', reason: null };
   import('./render3d.js').then(function (m) {
     try {
       m.build();
       R3 = m; use3D = true;
+      window.__boot.path = '3d';
       R3.resize(W0, H0);
       if (m.loadModules) m.loadModules();
-    } catch (e) { console.warn('3D unavailable, using 2D:', e && e.message); }
-  }).catch(function (e) { console.warn('3D module failed, using 2D:', e && e.message); });
+    } catch (e) {
+      window.__boot = { path: '2d', reason: 'build failed: ' + (e && e.message) };
+      console.warn('3D unavailable, using 2D:', e && e.message);
+    }
+  }).catch(function (e) {
+    window.__boot = { path: '2d', reason: 'module failed: ' + (e && e.message) };
+    console.warn('3D module failed, using 2D:', e && e.message);
+  });
   startNight(1);
   window.__WATCH = G;
   window.__WATCH.startNight = startNight;

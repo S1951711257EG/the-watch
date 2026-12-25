@@ -1,0 +1,27 @@
+{
+  "pack": "unset",
+  "license": "unset",
+  "source": "unset",
+  "basePath": "assets/models/",
+  "note": "One slot per visible object. Point a slot at a pack file and the game uses it. Empty file = fallback to the built-in stand-in for that slot. No model path lives in code.",
+  "slots": {
+    "raider":        { "file": "", "scale": 1.0, "yaw": 0, "anchor": "feet" },
+    "raiderElite":   { "file": "", "scale": 1.0, "yaw": 0, "anchor": "feet" },
+    "house":         { "file": "", "scale": 1.0, "yaw": 0, "anchor": "feet" },
+    "houseBurning":  { "file": "", "scale": 1.0, "yaw": 0, "anchor": "feet" },
+    "houseDark":     { "file": "", "scale": 1.0, "yaw": 0, "anchor": "feet" },
+    "townHall":      { "file": "", "scale": 1.0, "yaw": 0, "anchor": "feet" },
+    "tree":          { "file": "", "scale": 1.0, "yaw": 0, "anchor": "feet" },
+    "rock":          { "file": "", "scale": 1.0, "yaw": 0, "anchor": "feet" },
+    "siteStake":     { "file": "", "scale": 1.0, "yaw": 0, "anchor": "feet" },
+    "siteTrench":    { "file": "", "scale": 1.0, "yaw": 0, "anchor": "feet" },
+    "siteMine":      { "file": "", "scale": 1.0, "yaw": 0, "anchor": "feet" },
+    "defStake":      { "file": "", "scale": 1.0, "yaw": 0, "anchor": "feet" },
+    "defTrench":     { "file": "", "scale": 1.0, "yaw": 0, "anchor": "feet" },
+    "defMine":       { "file": "", "scale": 1.0, "yaw": 0, "anchor": "feet" },
+    "cartridge":     { "file": "", "scale": 1.0, "yaw": 0, "anchor": "center" },
+    "bell":          { "file": "", "scale": 1.0, "yaw": 0, "anchor": "center" },
+    "rifle":         { "file": "", "scale": 1.0, "yaw": 0, "anchor": "center" },
+    "fire":          { "file": "", "scale": 1.0, "yaw": 0, "anchor": "feet" }
+  }
+}
