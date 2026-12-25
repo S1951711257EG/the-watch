@@ -138,10 +138,39 @@ window.HUD = (function () {
         siteObject(ctx, site.type, x, y, u, 0.82);
       }
       const cs = W.w * 0.011;
-      for (let i = 0; i < CFG.buildCost; i++) {
-        drawCart(ctx, x + (i - (CFG.buildCost - 1) / 2) * cs * 2.0, y + u * 0.34, cs, 0.6);
+      const cost = CFG.costOf(site.type);
+      for (let i = 0; i < cost; i++) {
+        drawCart(ctx, x + (i - (cost - 1) / 2) * cs * 2.0, y + u * 0.34, cs, 0.6);
       }
     });
+  }
+
+  // THE SPEND. The powder the player will never fire leaves the sill and lands on the
+  // site. It must be the loudest thing on screen for a third of a second.
+  function drawSpend(ctx, sp, t) {
+    const p = Math.min(1, sp.t / 460);
+    const e = p * p * (3 - 2 * p);
+    const s = W.w * 0.030;
+    const cx = (sp.from[0] ? sp.from[0].x : W.w * 0.5 + (sp.to.x - W.w * 0.5) * e);
+    const cy = (sp.from[0] ? sp.from[0].y : W.h * 0.812);
+    for (let i = 0; i < sp.cost; i++) {
+      const a = sp.from[i] || { x: cx, y: cy };
+      const arc = -W.h * 0.10 * Math.sin(Math.PI * e);
+      const x = a.x + (sp.to.x - a.x) * e;
+      const y = a.y + (sp.to.y - a.y) * e + arc;
+      drawCart(ctx, x, y, s * (1 - 0.25 * e), 1);
+    }
+    if (p > 0.75) {
+      const k = (p - 0.75) / 0.25;
+      W.glow(ctx, sp.to.x, sp.to.y, W.w * 0.09 * k, 'rgba(232,184,119,0.55)', 1 - k);
+    }
+    // the sill's own flash, so the eye learns where the cost is paid
+    ctx.save();
+    ctx.globalAlpha = 0.5 * (1 - p);
+    ctx.fillStyle = 'rgba(232,184,119,0.10)';
+    const P = (window.THEME && THEME.layout.powder) || { x0: 0.315, span: 0.40, y: 0.812 };
+    ctx.fillRect(W.w * P.x0 - W.w * 0.05, W.h * P.y - W.h * 0.02, W.w * (P.span + 0.10), W.h * 0.05);
+    ctx.restore();
   }
 
   function drawNightLabel(ctx, t, alpha) {
@@ -207,5 +236,6 @@ window.HUD = (function () {
 
   return { S: S, setNight: setNight, setPowder: setPowder, swingBell: swingBell,
     drawPowder: drawPowder, drawBell: drawBell, drawSites: drawSites,
-    drawNightLabel: drawNightLabel, drawHint: drawHint, drawOutcome: drawOutcome };
+    drawNightLabel: drawNightLabel, drawHint: drawHint, drawOutcome: drawOutcome,
+    drawSpend: drawSpend, cartPos: cartPos };
 })();

@@ -3,7 +3,7 @@
   const ctx = cv.getContext('2d', { alpha: false });
   let W0 = 0, H0 = 0, dpr = 1;
   const G = {
-    state: 'idle', t: 0, night: 0, clock: 0, telegraph: 0, clearT: 0,
+    state: 'idle', t: 0, night: 0, clock: 0, telegraph: 0, clearT: 0, spend: null, lostRun: false,
     fires: [], intensity: 0, spawnQ: [], spawnT: 0, killed: 0, lost: 0,
     outcome: null, nightStartPowder: 0, flash: 0, lastT: 0
   };
@@ -32,7 +32,7 @@
     G.fires = W.firePositions(cfg.raiders);
     G.intensity = 0;
     G.telegraph = 0;
-    G.killed = 0; G.lost = 0; G.clearT = 0; G.spawnT = 0;
+    G.killed = 0; G.lost = 0; G.clearT = 0; G.spawnT = 0; G.lostRun = false; G.spend = null;
     G.spawnQ = [];
     for (let i = 0; i < cfg.raiders; i++) {
       G.spawnQ.push({ at: 0.4 + i * (0.85 + Math.random() * 0.5), fire: G.fires[i % G.fires.length] });
@@ -64,19 +64,27 @@
 
   function buildSite(site) {
     if (!site) return;
-    if (HUD.S.powder < CFG.buildCost) { G.flash = 1; return; }
-    for (let i = 0; i < CFG.buildCost; i++) {
+    const cost = CFG.costOf(site.type);
+    if (HUD.S.powder < cost) { G.flash = 1; return; }
+    const from = [];
+    for (let i = 0; i < cost; i++) {
+      const p = HUD.cartPos(HUD.S.powder - 1 - i, HUD.S.maxPowder);
+      from.push({ x: p.x, y: p.y });
       HUD.S.powder--;
       HUD.S.spent.push({ t: 0 });
     }
     E.addDef(site);
+    // THE SPEND: the cartridges the player will never fire, crossing the screen
+    G.spend = { t: 0, cost: cost, type: site.type, from: from,
+      to: { x: W.L.px(site.x), y: W.L.py(site.y) } };
   }
 
   function nightLines() {
     const cfg = CFG.nights[Math.min(G.night - 1, CFG.nights.length - 1)];
     const spent = HUD.S.maxPowder - HUD.S.powder;
     const lines = [];
-    if (G.lost === 0) lines.push('No house was lost.');
+    if (G.lostRun) lines.push('They are inside the town.');
+    else if (G.lost === 0) lines.push('No house was lost.');
     else if (G.lost === 1) lines.push('One house stands dark.');
     else lines.push(G.lost + ' houses stand dark.');
     lines.push(G.killed + ' of them fell on the pass.');
@@ -84,10 +92,11 @@
     else if (HUD.S.powder === 1) lines.push('One cartridge left on the sill.');
     else lines.push(HUD.S.powder + ' cartridges left on the sill.');
     return { title: 'N I G H T   ' + ['', 'ONE', 'TWO', 'THREE', 'FOUR'][G.night], lines: lines,
-      prompt: G.night >= 4 ? 'TAP TO BEGIN AGAIN' : 'TAP TO TAKE UP THE WATCH', t: 0 };
+      prompt: (G.lostRun || G.night >= 4) ? 'TAP TO BEGIN AGAIN' : 'TAP TO TAKE UP THE WATCH', t: 0 };
   }
 
   function endNight() {
+    G.lostRun = G.lost >= CFG.loseAt;
     G.state = 'outcome';
     G.outcome = nightLines();
     HUD.S.outcome = G.outcome;
@@ -102,6 +111,7 @@
         res.target.state = 'fall'; res.target.t = 0; G.killed++;
       } else if (res.result === 'graze' && res.target.state === 'walk') {
         res.target.stag = 1;
+        res.target.stagT = ((window.BAL && BAL.raider.staggerMs) || 6000) / 1000;
       }
     }
   }
@@ -119,7 +129,7 @@
       downAt = performance.now(); downX = x; downY = y;
       if (G.state === 'outcome') {
         if (G.outcome && G.outcome.t > 500) {
-          if (G.night >= 4) { G.state = 'over'; } else startNight(G.night + 1);
+          if (G.lostRun || G.night >= 4) { G.lostRun = false; G.state = 'over'; } else startNight(G.night + 1);
         }
         return;
       }
@@ -165,6 +175,7 @@
     if (HUD.S.hint > 0 && !A.st.exhaling) HUD.S.hint = Math.max(0, HUD.S.hint - dtReal / 9000);
     if (HUD.S.bell > 0) HUD.S.bell = Math.max(0, HUD.S.bell - dtReal / 900);
     if (G.flash > 0) G.flash = Math.max(0, G.flash - dtReal / 260);
+    if (G.spend) { G.spend.t += dtReal; if (G.spend.t > 460) G.spend = null; }
 
     if (G.state === 'telegraph') {
       G.telegraph += dtReal;
@@ -211,6 +222,7 @@
     rifle: function (t) { W.drawRifle(ctx, t, A.st); },
     overlay: function (t) {
       if (G.state !== 'outcome' && G.state !== 'over') A.drawOverlay(ctx, t);
+      if (G.spend) HUD.drawSpend(ctx, G.spend, t);
     },
     nightLabel: function (t) { HUD.drawNightLabel(ctx, t, G.state === 'outcome' ? 0 : 0.9); },
     outcome: function (t) { if (G.state === 'outcome' && G.outcome) HUD.drawOutcome(ctx, G.outcome, t); }
