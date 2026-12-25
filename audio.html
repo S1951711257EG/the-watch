@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#04060d">
+<title>THE WATCH - sound</title>
+<style>
+  :root {
+    --bg: #04060d; --ink: #e2e8f0; --dim: rgba(226,232,240,0.55);
+    --gold: #e8b877; --cold: #8fb8da; --red: #e2683f; --line: rgba(226,232,240,0.12);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); }
+  body {
+    font-family: Georgia, "Times New Roman", serif;
+    padding: 22px 16px 60px; max-width: 720px; margin: 0 auto;
+    background-image: radial-gradient(120% 60% at 50% 0%, #0b1526 0%, #04060d 62%);
+    min-height: 100vh;
+  }
+  header { border-bottom: 1px solid var(--line); padding-bottom: 14px; margin-bottom: 6px; }
+  h1 { font-size: 19px; letter-spacing: 0.34em; margin: 0 0 10px; font-weight: normal; }
+  .sub { color: var(--dim); font-size: 13px; line-height: 1.55; margin: 0; }
+  .bar { display: flex; gap: 8px; margin: 14px 0 4px; flex-wrap: wrap; }
+  button {
+    font: inherit; font-size: 12px; color: var(--ink); background: rgba(226,232,240,0.05);
+    border: 1px solid var(--line); border-radius: 2px; padding: 8px 12px; cursor: pointer;
+    letter-spacing: 0.08em;
+  }
+  button:active { background: rgba(226,232,240,0.13); }
+  button.on { border-color: var(--gold); color: var(--gold); }
+  h2 {
+    font-size: 11px; letter-spacing: 0.3em; color: var(--dim); font-weight: normal;
+    margin: 26px 0 6px; text-transform: uppercase;
+  }
+  .row {
+    display: block; width: 100%; text-align: left; padding: 10px 2px 11px;
+    border-bottom: 1px solid var(--line); background: none; border-left: 0;
+    border-right: 0; border-top: 0; border-radius: 0;
+  }
+  .row .top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .row .n { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12.5px; color: var(--cold); }
+  .row .d { display: block; font-size: 13px; line-height: 1.42; margin-top: 3px; color: rgba(226,232,240,0.82); }
+  .row .m { font-family: ui-monospace, Menlo, monospace; font-size: 10.5px; color: var(--dim); white-space: nowrap; }
+  .row.loop .n { color: var(--gold); }
+  .row.playing .n { color: var(--gold); }
+  .row.playing .d { color: var(--gold); }
+  .row.bad .n { color: var(--red); }
+  footer { margin-top: 34px; color: var(--dim); font-size: 12px; line-height: 1.6; }
+  a { color: var(--cold); }
+  #state { font-size: 12px; color: var(--dim); margin-top: 12px; min-height: 16px; }
+  #verify { white-space: pre-wrap; font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: var(--dim); }
+</style>
+</head>
+<body>
+<header>
+  <h1>THE WATCH</h1>
+  <p class="sub" id="lede">Sound, the whole set. Tap any line to hear it. Nothing here is needed to
+  play the game: every one of these events also reads on screen.</p>
+  <div class="bar">
+    <button id="mute">SOUND ON</button>
+    <button id="stop">STOP ALL</button>
+    <button id="bed">NIGHT BED</button>
+    <button id="march">RAIDER MARCH</button>
+  </div>
+  <div id="state">tap anywhere to wake the audio</div>
+</header>
+<main id="list"></main>
+<footer>
+  Licences for every file: <a href="assets/AUDIO-LICENSES.md">assets/AUDIO-LICENSES.md</a>.
+  The mix and the wiring: <a href="assets/AUDIO.md">assets/AUDIO.md</a>.
+  <div id="verify"></div>
+</footer>
+
+<script src="js/audio.js"></script>
+<script>
+(function () {
+  var VERIFY = /(\?|&)verify=1/.test(location.search);
+  var list = document.getElementById('list');
+  var state = document.getElementById('state');
+  var muteBtn = document.getElementById('mute');
+  var bedBtn = document.getElementById('bed');
+  var marchBtn = document.getElementById('march');
+  var ORDER = ['The rifle', 'The breath', 'The cartridge', 'The bell', 'Fire',
+               'The raiders', 'The defenses', 'The night', 'Interface'];
+  var rows = {};
+
+  function kb(n) { return (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB'; }
+
+  function paintMute() {
+    muteBtn.textContent = SND.muted ? 'SOUND OFF' : 'SOUND ON';
+    muteBtn.className = SND.muted ? '' : 'on';
+  }
+
+  function render(m) {
+    var total = 0, files = 0;
+    var groups = {};
+    Object.keys(m.sounds).forEach(function (name) {
+      var d = m.sounds[name];
+      (groups[d.group] = groups[d.group] || []).push([name, d]);
+      d.files.forEach(function (f) { total += f.bytes; files++; });
+    });
+    document.getElementById('lede').textContent =
+      files + ' files, ' + kb(total) + ', all CC0 or written for this game. ' +
+      'Tap a line to hear it. Nothing here is needed to play: every event also reads on screen.';
+    var order = ORDER.filter(function (g) { return groups[g]; })
+      .concat(Object.keys(groups).filter(function (g) { return ORDER.indexOf(g) < 0; }));
+    order.forEach(function (g) {
+      var items = groups[g];
+      if (!items || !items.length) return;
+      var h = document.createElement('h2');
+      h.textContent = g;
+      list.appendChild(h);
+      items.forEach(function (pair) {
+        var name = pair[0], d = pair[1];
+        var b = document.createElement('button');
+        b.className = 'row' + (d.loop ? ' loop' : '');
+        var dur = d.files.length > 1
+          ? d.files.length + ' takes'
+          : d.files[0].dur.toFixed(2) + 's';
+        var size = d.files.reduce(function (a, f) { return a + f.bytes; }, 0);
+        b.innerHTML = '<span class="top"><span class="n">' + name + '</span>' +
+                      '<span class="m">' + dur + ' &middot; ' + kb(size) + ' &middot; gain ' + d.gain + '</span></span>' +
+                      '<span class="d">' + d.desc + '</span>';
+        b.addEventListener('click', function () {
+          if (d.loop) {
+            if (SND.loops && SND.loops[name]) { SND.stop(name); b.classList.remove('playing'); }
+            else { SND.loop(name); b.classList.add('playing'); }
+          } else {
+            SND.play(name, { gain: 1 });
+            b.classList.add('playing');
+            setTimeout(function () { b.classList.remove('playing'); }, Math.min(4000, d.files[0].dur * 1000));
+          }
+        });
+        rows[name] = b;
+        list.appendChild(b);
+      });
+    });
+    state.textContent = SND.ready ? 'ready' : 'loading audio...';
+  }
+
+  function verify(m) {
+    var out = [], bad = 0, bytes = 0;
+    Object.keys(m.sounds).forEach(function (name) {
+      m.sounds[name].files.forEach(function (f) {
+        var buf = SND.buffers[f.src];
+        bytes += f.bytes;
+        if (!buf) { bad++; out.push('MISSING ' + f.src); return; }
+        var got = buf.duration, want = f.dur;
+        var off = Math.abs(got - want) / want;
+        out.push((off < 0.06 ? 'ok      ' : 'DRIFT   ') + f.src + '  ' + got.toFixed(3) + 's vs ' + want.toFixed(3) + 's');
+        if (off >= 0.06) bad++;
+      });
+    });
+    var summary = 'decoded ' + (Object.keys(SND.buffers).length) + ' files, ' + kb(bytes) +
+                  ', problems ' + bad;
+    document.getElementById('verify').textContent = summary + '\n' + out.join('\n');
+    document.title = (bad ? 'VERIFY FAIL ' : 'VERIFY OK ') + summary;
+  }
+
+  muteBtn.addEventListener('click', function () { SND.toggleMute(); paintMute(); });
+  document.getElementById('stop').addEventListener('click', function () {
+    SND.stopAll(0.3);
+    Object.keys(rows).forEach(function (n) { rows[n].classList.remove('playing'); });
+    bedBtn.classList.remove('on'); marchBtn.classList.remove('on');
+    SND.march(false);
+  });
+  bedBtn.addEventListener('click', function () {
+    if (bedBtn.classList.contains('on')) { SND.stop('night_bed', 1.2); bedBtn.classList.remove('on'); }
+    else { SND.loop('night_bed'); bedBtn.classList.add('on'); }
+  });
+  marchBtn.addEventListener('click', function () {
+    var on = !marchBtn.classList.contains('on');
+    SND.march(on); marchBtn.classList.toggle('on', on);
+  });
+
+  paintMute();
+  var kick = setInterval(function () {
+    if (!SND.ready) return;
+    clearInterval(kick);
+    paintMute();
+    render(SND.manifest);
+    if (VERIFY) verify(SND.manifest);
+  }, 150);
+  SND.init();
+  setTimeout(function () { if (!SND.ready) state.textContent = 'audio is not ready - check the console'; }, 8000);
+})();
+</script>
+</body>
+</html>
