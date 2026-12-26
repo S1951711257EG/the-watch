@@ -71,14 +71,34 @@ export function normaliseTown(raw) {
     fires: []
   };
 
-  const path = src.path || src.road || [];
-  if (path && !Array.isArray(path)) {
-    throw new TypeError('normaliseTown: "' + (src.path ? 'path' : 'road') +
-      '" must be an array of points, got ' + (typeof path) + ' with keys [' + Object.keys(path).join(',') + ']');
+  // `path` arrives either as an array of points or as {points, widthStart, widthEnd}. A shape we
+  // do not recognise throws with the offending key named: a silent fallback here draws the wrong
+  // town and nobody finds out for an hour.
+  const rawPath = src.path !== undefined ? src.path : src.road;
+  if (rawPath === undefined) {
+    out.path = [];
+  } else if (Array.isArray(rawPath)) {
+    out.path = rawPath.map((p, i) => {
+      if (Array.isArray(p)) return { x: num(p[0]), z: num(p[1]) };
+      if (p && typeof p === 'object' && 'x' in p) return { x: num(p.x), z: num(p.z) };
+      throw new Error(`town.path[${i}]: expected {x,z} or [x,z], got ${JSON.stringify(p)}`);
+    });
+  } else if (rawPath && Array.isArray(rawPath.points)) {
+    out.path = rawPath.points.map((p, i) => {
+      if (Array.isArray(p)) return { x: num(p[0]), z: num(p[1]) };
+      if (p && typeof p === 'object' && 'x' in p) return { x: num(p.x), z: num(p.z) };
+      throw new Error(`town.road.points[${i}]: expected {x,z} or [x,z], got ${JSON.stringify(p)}`);
+    });
+    out.pathWidth = { start: num(rawPath.widthStart, 1.2), end: num(rawPath.widthEnd, 1.2) };
+  } else {
+    throw new Error('town.path / town.road: expected an array or {points,widthStart,widthEnd}, got ' +
+      JSON.stringify(rawPath).slice(0, 80));
   }
-  out.path = path.map(p => (Array.isArray(p) ? { x: num(p[0]), z: num(p[1]) } : { x: num(p.x), z: num(p.z) }));
 
   const clusters = src.clusters || src.groups || [];
+  if (src.clusters && !Array.isArray(src.clusters)) {
+    throw new Error('town.clusters: expected an array, got ' + typeof src.clusters);
+  }
   clusters.forEach((c, ci) => {
     const cx = num(c.x, num(c.cx, 0));
     const cz = num(c.z, num(c.cz, 0));

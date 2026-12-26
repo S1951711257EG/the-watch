@@ -8,6 +8,8 @@
 // If js/theme.js ever grows a `palette3d` block, it wins over this file, so the design lane can
 // override from the theme it already owns.
 
+import * as THREE from 'three';
+
 export const LOOK = {
   // --- palette. Night is low light on saturated albedo, not low albedo: keep the greens and
   // the golds present, and let the rig decide how much of them you see.
@@ -18,8 +20,13 @@ export const LOOK = {
   // rock 0.40, thatch 0.51. When it publishes the derived rows, replace the hexes below; the
   // ratios are recorded here so the derivation lives next to the values it produces.
   palette: {
-    grass: 0x3d5732,
-    grassDark: 0x2b3f27,
+    // The field is a GREEN, not a teal. His reference measures #4eae72, blue 60 below green; the
+    // old row was #1d3a34, blue only 6 below green, and over 70-80% of the frame a teal tints
+    // everything sitting on it, which is why the ochre roofs read olive. Luma is unchanged
+    // (49 -> 48), only the hue moves.
+    grass: 0x1d3c28,          // lit
+    grassSide: 0x173020,      // side
+    grassDark: 0x102116,      // shadow
     dirt: 0x7a6544,
     dirtLight: 0x8d7752,
     rock: 0x6f7076,
@@ -89,6 +96,90 @@ export const LOOK = {
     grain: 0.035
   }
 };
+
+/**
+ * The night transform, applied ONCE, by whoever builds the material.
+ *
+ *   night = HSV(hue + 28 deg, saturation * 0.87, value * ratio)
+ *
+ * The rig then only lights it. Nothing downstream may apply a second grade to a material: not a
+ * bake, not a tint on a mesh, not an exposure multiply, and not the film pass.
+ */
+export const NIGHT_RATIOS = {
+  grass: 0.31, sand: 0.32, wood: 0.37, wall: 0.39, rock: 0.40, thatch: 0.51,
+  default: 0.40
+};
+
+export function nightGradeColor(hex, family = 'default') {
+  const c = (hex && hex.isColor) ? hex.clone() : new THREE.Color(hex);
+  const hsl = { h: 0, s: 0, l: 0 };
+  c.getHSL(hsl);
+  const ratio = NIGHT_RATIOS[family] ?? NIGHT_RATIOS.default;
+  c.setHSL((hsl.h + 28 / 360) % 1, Math.min(1, hsl.s * 0.87), hsl.l * ratio);
+  return c;
+}
+
+/**
+ * The grade, as a per-channel multiply, for TEXTURED pack materials.
+ *
+ * A family is chosen by a UV offset into the atlas; a grade cannot be, because the albedo comes
+ * from the texture. So for a textured material the grade is material.color: atlas block times
+ * this multiplier, which is the night row applied exactly once. Family and grade are two jobs
+ * with two mechanisms, and this is the second one.
+ *
+ * These are the light lane's measured channel multipliers, in linear space, published with the
+ * arithmetic and verified to 0/0/0 against its renders column. Do not tune them here: a number
+ * you do not own gets replaced from its source, not adjusted by hand.
+ *
+ * A row hex is the right input only where there is NO map. material.color multiplies the map, so
+ * setting it to the row on a textured surface gives daylight albedo times the row, roughly the
+ * row squared: a very dark frame that is actually a correct multiply on the wrong quantity.
+ */
+export const NIGHT_MULTIPLIER = {
+  // MEASURED by the light lane, LINEAR space, verified 0/0/0 against its renders column.
+  // The stack multiplies in linear, and Color.setRGB() takes working (linear) space by default,
+  // so these are passed exactly as published. The sRGB value is kept beside each row because it
+  // is diagnostic: a family rendering near its sRGB value instead of its row means the sRGB
+  // ratio was applied in linear space, which comes out 2.3x too bright.
+  grass: [0.157, 0.092, 0.136],   // sRGB 0.367/0.323/0.364   tell #4da167
+  sand: [0.080, 0.089, 0.120],    // sRGB 0.308/0.320/0.363   tell #bdae92
+  wall: [0.091, 0.106, 0.182],    // sRGB 0.330/0.350/0.451   tell #c8b5ae
+  rock: [0.073, 0.104, 0.153],    // sRGB 0.268/0.329/0.407   tell #6f7e91
+  wood: [0.124, 0.160, 0.264],    // sRGB 0.369/0.392/0.447   tell #936339
+  thatch: [0.231, 0.200, 0.303],  // sRGB 0.512/0.468/0.523   tell #dca14d
+  default: [0.100, 0.110, 0.170]
+};
+
+/**
+ * The COMBINED table: "blue wall to cream wall, then to the night row", one triple per family,
+ * already composed by the light lane and published in linear space.
+ *
+ * It REPLACES NIGHT_MULTIPLIER row for row when it arrives; the two are never multiplied
+ * together in code. The family correction is authored in byte space (1.32/1.12/0.80) and the
+ * grade is linear, so composing them here would be a cross-space multiply that reads as a
+ * lighting fault. Composition belongs in the one document that states the space of every row.
+ */
+export const FAMILY_COLOR = {
+  // MEASURED and verified by the light lane. LINEAR space, applied as-is: the stack multiplies
+  // in linear and Color.setRGB() takes working space by default.
+  //
+  // ACCEPTANCE TEST: each triple times its own atlas albedo (blue #a0a8c9, tan #f2bf99,
+  // cream #fde4c7) must render #726b75. A blue block, a tan block and a cream block all land on
+  // the same wall after one multiply each. Off #726b75 means a space error or a wrong albedo;
+  // the tell for a space error is a wall about 2.3x too bright.
+  //
+  // The wall row was authored against cream, so cream carries the grade alone and blue and tan
+  // carry the family ratio on top of it. The atlas cream (#fde4c7) is brighter than the swatch
+  // the row was authored against (#e6cbad), which is why cream lands at about 0.80 of the plain
+  // grade. That is the stand-in swatch against the real one, not a mistake.
+  blue:  [0.2056, 0.1609, 0.1304],   // sRGB 0.4750/0.4226/0.3881
+  tan:   [0.0814, 0.1209, 0.2392],   // sRGB 0.3140/0.3717/0.5098
+  cream: [0.0736, 0.0812, 0.1334],   // sRGB 0.3004/0.3114/0.3920
+};
+
+export function nightMultiplier(family = 'default') {
+  return FAMILY_COLOR[family] || NIGHT_MULTIPLIER[family] || NIGHT_MULTIPLIER.default;
+}
 
 const override = (typeof window !== 'undefined' && window.THEME && window.THEME.palette3d) || null;
 export const PALETTE3D = override ? Object.assign({}, LOOK.palette, override) : LOOK.palette;

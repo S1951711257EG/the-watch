@@ -292,7 +292,110 @@ export class WatchWorld {
   }
 
   /** The loader, so slot models can be drawn instead of primitives. */
-  attachAssets(loader) { this.assets = loader; }
+  attachAssets(loader) { this.assets = loader; return this; }
+
+  /**
+   * Load every model a town description names and build one InstancedMesh per (model, mesh) so a
+   * village of the same six house parts is six draw calls, not ninety. Single-mesh parts are the
+   * normal case for pack kits; a multi-mesh model falls back to a clone per placement.
+   */
+  async prepareModels() {
+    if (!this.assets || !this.town) return { models: 0, instances: 0, failed: 0 };
+    const placements = [];
+    const collect = (h) => { if (h && h.model) placements.push(h); };
+    this.town.clusters.forEach(c => c.houses.forEach(collect));
+    if (this.town.landmark) collect(this.town.landmark);
+    this.town.props.forEach(collect);
+    if (!placements.length) return { models: 0, instances: 0, failed: 0 };
+
+    const byUrl = new Map();
+    for (const p of placements) {
+      if (!byUrl.has(p.model)) byUrl.set(p.model, []);
+      byUrl.get(p.model).push(p);
+    }
+
+    let failed = 0, built = 0;
+    this.modelPools = this.modelPools || [];
+    if (window.__TOWN_DEBUG) {
+      console.log('[town] placements', placements.length,
+        placements.map(p => `${p.model.split('/').pop()}@${p.x.toFixed(2)},${p.z.toFixed(2)} yaw${(p.yaw||0).toFixed(2)} s${p.scale}`).join(' | '));
+      console.log('[town] town.houseCount', this.town.houseCount,
+        'clusters', this.town.clusters.length,
+        'in-update', this.town.clusters.reduce((a, c) => a.concat(c.houses), []).length);
+    }
+    for (const [url, list] of byUrl) {
+      let entry = null;
+      try {
+        entry = await this.assets.load(url);
+      } catch (e) {
+        failed++;
+        console.warn('[world] model failed, keeping the primitive for', url);
+        continue;
+      }
+      // gather the entry's meshes; a single-mesh part becomes one instanced pool
+      const meshes = [];
+      entry.scene.updateMatrixWorld(true);
+      entry.scene.traverse(o => { if (o.isMesh) meshes.push(o); });
+      for (const mesh of meshes) {
+        const geo = mesh.geometry.clone();
+        geo.applyMatrix4(mesh.matrixWorld);
+        // Pack parts are authored at their own local origin. Bake the world matrix, then centre
+        // the part on its own footprint and stand it on y=0, so a part lands where the town
+        // description says instead of wherever its authoring origin happened to be.
+        geo.computeBoundingBox();
+        const bb = geo.boundingBox;
+        geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2);
+        geo.computeBoundingBox();
+        geo.computeBoundingSphere();
+        const pool = new InstancePool(geo, mesh.material, list.length, {
+          name: 'model:' + url.split('/').pop() + ':' + mesh.name,
+          castShadow: true, receiveShadow: true
+        });
+        list.forEach((p, i) => {
+          const y = this.groundY(p.x, p.z);
+          const s = p.scale || 1;
+          pool.add({ position: [p.x, y, p.z], rotation: [0, p.yaw || 0, 0], scale: [s, s, s] });
+        });
+        pool.commit();
+        if (window.__TOWN_DEBUG) {
+          const m0 = new THREE.Matrix4(); pool.mesh.getMatrixAt(0, m0);
+          const m1 = new THREE.Matrix4(); pool.mesh.getMatrixAt(1, m1);
+          console.log('[town] pool', pool.mesh.name, 'geo', geo.uuid.slice(0, 8), 'cap', pool.capacity,
+            'count', pool.mesh.count, 'm0', m0.elements.slice(12, 15).map(v => +v.toFixed(2)).join(','),
+            'm1', m1.elements.slice(12, 15).map(v => +v.toFixed(2)).join(','));
+        }
+        this.group.add(pool.mesh);
+        this.pools.push(pool);
+        this.modelPools.push(pool);
+        built++;
+      }
+      list.forEach(p => { p._modelled = true; });
+    }
+    this._modelled = new Set(placements.filter(p => p._modelled));
+    await this.loadBell();
+    return { models: built, instances: placements.length, failed };
+  }
+
+  /** The bell: one prop at the village centre, so the black ellipse is a real object. */
+  async loadBell(url = 'assets/models/town/town.bell.glb') {
+    if (!this.assets || this.bell) return this.bell;
+    try {
+      const entry = await this.assets.load(url);
+      const obj = this.assets.place(entry, { castShadow: true, receiveShadow: true });
+      const c = this.town ? this.town.board : { cx: 0, cz: -25 };
+      const p = this.point(0.5, 0.62);
+      obj.position.set(p.x, this.groundY(p.x, p.z), p.z);
+      obj.scale.setScalar(1);
+      this.group.add(obj);
+      this.bell = obj;
+    } catch (e) {
+      console.warn('[world] bell not loaded, keeping the drawn one');
+    }
+    return this.bell;
+  }
+
+  /** True when a placement is being drawn by a real model rather than a stand-in. */
+  _isModelled(h) { return !!(this._modelled && this._modelled.has(h)); }
 
   _rebuildGroundPath() {
     // the road is baked into the ground's vertex colours at build time; a new town needs the
@@ -318,17 +421,20 @@ export class WatchWorld {
   // -------------------------------------------------------------- ground
 
   _buildGround() {
-    const S = Math.max(70, this.worldSpan * 2.4);
+    // sized to the board so the sky dome behind it can be seen: the old 70x70 quad
+    // covered the whole frame and is why the sky, stars and horizon glow were never visible.
+    const S = Math.max(56, this.worldSpan * 2.0);
     const seg = 84;
     const geo = new THREE.PlaneGeometry(S, S, seg, seg);
     geo.rotateX(-Math.PI / 2);
-    geo.translate(this.village.x, 0, this.village.z - S * 0.08);
+    geo.translate(this.village.x, 0, -50 + S / 2);   // far edge on the board's far edge
     const pos = geo.attributes.position;
     const colors = new Float32Array(pos.count * 3);
+    // The material IS the palette row. No shadow row mixed in, no night multiplier on top:
+    // the rig is what darkens a surface, and it does that exactly once. Value variation here is
+    // +-6 percent around the row, which is texture, not a grade.
     const grass = new THREE.Color(PALETTE.grass);
-    const grassDark = new THREE.Color(PALETTE.grassDark);
     const dirt = new THREE.Color(PALETTE.dirt);
-    const dirtLight = new THREE.Color(PALETTE.dirtLight);
     const tmp = new THREE.Color();
 
     // the road: a band down the middle of the sim's pass, widening into the village
@@ -353,9 +459,9 @@ export class WatchWorld {
       }
       const width = Math.max(0.55, this.village.r * 0.1);
       const path = 1 - Math.min(1, Math.max(0, (rd - width) / (width * 0.7)));
-      const patch = (Math.sin(x * 0.7 + z * 0.5) * 0.5 + 0.5) * 0.45 + (this.rnd() - 0.5) * 0.1;
-      tmp.copy(grassDark).lerp(grass, patch);
-      if (path > 0) tmp.lerp(path > 0.7 ? dirtLight : dirt, path);
+      const patch = 0.94 + (Math.sin(x * 0.7 + z * 0.5) * 0.5 + 0.5) * 0.12 + (this.rnd() - 0.5) * 0.05;
+      tmp.copy(grass).multiplyScalar(patch);
+      if (path > 0) tmp.lerp(dirt, path);
       colors[i * 3] = tmp.r; colors[i * 3 + 1] = tmp.g; colors[i * 3 + 2] = tmp.b;
     }
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -390,7 +496,8 @@ export class WatchWorld {
       const s = 0.8 + R() * 0.9;
       const y = this.groundY(x, z);
       const pool = r < inner + (outer - inner) * 0.45 ? this.treeNear : this.treeFar;
-      const tint = new THREE.Color().setHSL(0.28 + R() * 0.05, 0.30 + R() * 0.18, 0.42 + R() * 0.20);
+      // hue and saturation vary; value stays on the row, because value is the rig's job
+      const tint = new THREE.Color().setHSL(0.30 + R() * 0.04, 0.34 + R() * 0.14, 0.52 + R() * 0.06);
       pool.add({ position: [x, y, z], rotation: [0, R() * 6.28, 0], scale: [s, s * (0.85 + R() * 0.45), s], color: tint });
       placed++;
     }
@@ -591,10 +698,12 @@ export class WatchWorld {
     const housePools = this.housePools;
     housePools.forEach(p => { p.count = 0; });
     let windows = 0;
-    if (this.geometryTown) { /* real slot models, drawn by geometry-town.js */
+    if (this.geometryTown) {
+      // the geometry lane's assembled village is drawing: the stand-ins stand down entirely
     } else if (this.town && this.town.houseCount) {
       let i = 0;
       const place = (h) => {
+        if (this._isModelled(h)) { i++; return; }   // the model pool draws this one
         const variant = h.slot % 3;
         const pool = housePools[variant];
         const y = this.groundY(h.x, h.z);
@@ -640,9 +749,9 @@ export class WatchWorld {
     housePools.forEach(p => { p.commit(); p.mesh.count = p.count; });
     if (this.contactPool.mesh.visible) {
       this.contactPool.count = 0;
-      const src = this.geometryTown ? [] : (this.town && this.town.houseCount
+      const src = this.town && this.town.houseCount
         ? this.town.clusters.reduce((a, c) => a.concat(c.houses), [])
-        : S.houses.map((house) => { const p = this.point(house.x / w, house.y / h); return { x: p.x, z: p.z }; }));
+        : S.houses.map((house) => { const p = this.point(house.x / w, house.y / h); return { x: p.x, z: p.z }; });
       src.forEach((house) => {
         const p = { x: house.x, z: house.z };
         this.contactPool.add({
@@ -655,10 +764,10 @@ export class WatchWorld {
     this.windowPool.count = windows;
     this.windowPool.commit();
 
-    // build sites
+    // build sites: only when the sim is the thing placing the village. With a town description
+    // the pads are the geometry lane's, and drawing both is the doubled marker in their frame.
     this.sitePool.count = 0;
-    const SITES_HIDDEN = !!this.geometryTown;   // real models own the ground; no pads
-    if (!SITES_HIDDEN) (sim.sites || []).forEach(site => {
+    if (!this.town || !this.town.houseCount) (sim.sites || []).forEach(site => {
       const built = S.defs.some(d => Math.abs(d.x - site.x * w) < 2 && Math.abs(d.y - site.y * h) < 2);
       if (built) return;
       const p = this.point(site.x, site.y);

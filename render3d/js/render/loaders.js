@@ -25,6 +25,7 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { nightGradeColor, nightMultiplier } from './theme-3d.js';
 
 export const ADDONS_BASE = new URL('../../vendor/three/addons/', import.meta.url).href;
 
@@ -33,11 +34,16 @@ function dirOf(url) {
   return i < 0 ? './' : url.slice(0, i + 1);
 }
 
-/** Convert one unlit material into a lit, matte one that keeps its colour. */
-export function litFromUnlit(mat) {
+/**
+ * Convert one unlit material into a lit, matte one carrying the NIGHT row, not the pack's
+ * daylight albedo. The pack ships daylight; the palette row is that albedo with the night
+ * multipliers applied exactly once, here, where the material is built. The rig then only lights
+ * it. A second grade anywhere downstream is the bug this replaces.
+ */
+export function litFromUnlit(mat, family = 'default') {
   const out = new THREE.MeshStandardMaterial({
     name: (mat.name || 'unlit') + '_lit',
-    color: mat.color ? mat.color.clone() : new THREE.Color(0xffffff),
+    color: mat.color ? nightGradeColor(mat.color, family) : new THREE.Color(0xffffff),
     map: mat.map || null,
     vertexColors: !!mat.vertexColors,
     transparent: mat.transparent,
@@ -51,6 +57,23 @@ export function litFromUnlit(mat) {
   out.envMapIntensity = 0.0;   // zero shine, per the art direction
   out.toneMapped = true;
   return out;
+}
+
+/** Material families by name, so the ratio table can find the right row. */
+function familyOf(name) {
+  const n = name.toLowerCase();
+  // the wall family is chosen by which atlas block the part samples, which the geometry lane
+  // sets; a name that says it wins, otherwise wall is the default for a plaster-ish part
+  if (n.includes('cream')) return 'cream';
+  if (n.includes('tan') || n.includes('sandstone')) return 'tan';
+  if (n.includes('blue')) return 'blue';
+  if (n.includes('grass') || n.includes('leaf') || n.includes('foliage')) return 'grass';
+  if (n.includes('thatch') || n.includes('roof')) return 'thatch';
+  if (n.includes('wood') || n.includes('plank') || n.includes('beam')) return 'wood';
+  if (n.includes('stone') || n.includes('rock') || n.includes('brick')) return 'rock';
+  if (n.includes('sand') || n.includes('dirt') || n.includes('path')) return 'sand';
+  if (n.includes('wall') || n.includes('plaster') || n.includes('cream')) return 'wall';
+  return 'default';
 }
 
 export class AssetLoader {
@@ -171,11 +194,19 @@ export class AssetLoader {
         if (m.map) this._fixTexture(m.map);
         let out = m;
         if (unlit) {
-          out = litFromUnlit(m);
+          out = litFromUnlit(m, familyOf(m.name || ''));
           if (out.map) this._fixTexture(out.map);
           m.dispose();
           this.unlitFixed++;
         } else if (m.isMeshStandardMaterial) {
+          // TEXTURED pack material: the albedo comes from the atlas, so the grade is the only
+          // thing material.color may carry. Family stays the geometry lane's UV offset.
+          if (m.map) {
+            const k = nightMultiplier(familyOf(m.name || ''));
+            m.color.setRGB(k[0], k[1], k[2]);
+          } else {
+            m.color.copy(nightGradeColor(m.color, familyOf(m.name || '')));
+          }
           m.roughness = 1.0;
           m.metalness = 0.0;
           m.envMapIntensity = 0.0;

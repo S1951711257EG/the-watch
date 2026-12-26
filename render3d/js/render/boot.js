@@ -17,6 +17,7 @@ import { WatchWorld } from './world.js';
 import { createRig } from './rig.js';
 import { MuzzleFlash } from './particles.js';
 import { LOOK } from './theme-3d.js';
+import { AssetLoader } from './loaders.js';
 
 const params = new URLSearchParams(location.search);
 const FORCE_2D = params.get('render') === '2d';
@@ -53,7 +54,8 @@ const R3D = {
 // outcome, hint) stays on the HUD canvas above the world.
 const OWNED = new Set([
   'sky', 'ridgeFar', 'ridgeMid', 'pass', 'treeline', 'fires', 'town',
-  'houses', 'raiders', 'nearSlope', 'sill', 'rifle'
+  'houses', 'raiders', 'nearSlope', 'sill', 'rifle',
+  'sites', 'defs'
 ]);
 
 window.R3D = R3D;
@@ -86,7 +88,7 @@ export function makeGroundMapper(camera, width, height) {
 // 26 px per world unit means the visible world is (w/26) x (h/26) units: 15 x 32 on a 390x844
 // phone. Because it is orthographic, the shadow frustum maps almost 1:1 onto it, and distance
 // fog would band across the frame, so depth cueing comes from the rig and the palette instead.
-export const CAMERA = { pxPerUnit: 26, pitchDeg: 35, yawDeg: 45, distance: 60 };
+export const CAMERA = { pxPerUnit: 26, pitchDeg: 40, yawDeg: 45, distance: 60 };
 
 // ONE WORLD UNIT = ONE METRE. The board is 15 units across and 50 deep, its centre at
 // (0, 0, -25), the town footprint 12 by 34 centred on the same point. Pan clamps are +/-9
@@ -159,7 +161,10 @@ async function boot() {
   // where the simulation thinks they are. Build it once against the iso camera.
   const mapPoint = makeGroundMapper(iso, W0, H0);
   const world = new WatchWorld({ scene, stack, mapPoint });
+  const assets = new AssetLoader(stack.renderer);
+  world.attachAssets(assets);
   R3D.world = world;
+  R3D.assets = assets;
   R3D.rig = rig;
   R3D.scene = scene;
   R3D.stack = stack;
@@ -284,6 +289,11 @@ async function boot() {
   R3D.setCamera = function (cam) {
     stack.setCamera(cam);
     R3D.camera = cam;
+  };
+  R3D.setTown = async function (data) {
+    const town = world.setTown(data);
+    if (world.assets) await world.prepareModels();
+    return town;
   };
   R3D.setRig = function (next) {
     if (rig.group.parent) rig.group.parent.remove(rig.group);
