@@ -426,7 +426,7 @@ export class WatchWorld {
     // Sized to the board, not to a 70-unit field: a square that wide puts its far CORNER past
     // the top of the frame at 45 degrees of yaw, so the sky dome behind it is never seen.
     const GW = 70, GD = 80;   // in VIEW space: across the frame, and along the view axis
-    const seg = 84;
+    const seg = 220;   // dense enough for the path's vertex painting to resolve an edge
     const geo = new THREE.PlaneGeometry(GW, GD, seg, seg);
     geo.rotateX(-Math.PI / 2);
     // square the quad to the VIEW, not to the world: at 45 degrees of yaw a world-aligned quad
@@ -465,8 +465,10 @@ export class WatchWorld {
         const dd = Math.hypot(x - (a.x + t * dx), z - (a.z + t * dz));
         if (dd < rd) rd = dd;
       }
-      const width = Math.max(0.55, this.village.r * 0.1);
-      const path = 1 - Math.min(1, Math.max(0, (rd - width) / (width * 0.7)));
+      // a path needs an EDGE: a narrow hard core with a short falloff, not a wide soft ramp,
+      // which is what made this read as a smudge on the lens rather than a road
+      const width = Math.max(0.5, this.village.r * 0.07);
+      const path = 1 - Math.min(1, Math.max(0, (rd - width) / (width * 0.22)));
       const patch = 0.94 + (Math.sin(x * 0.7 + z * 0.5) * 0.5 + 0.5) * 0.12 + (this.rnd() - 0.5) * 0.05;
       tmp.copy(grass).multiplyScalar(patch);
       if (path > 0) tmp.lerp(dirt, path);
