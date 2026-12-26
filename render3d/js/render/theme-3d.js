@@ -135,6 +135,25 @@ export function nightGradeColor(hex, family = 'default') {
  * setting it to the row on a textured surface gives daylight albedo times the row, roughly the
  * row squared: a very dark frame that is actually a correct multiply on the wrong quantity.
  */
+// ---------------------------------------------------------------------------------------------
+// READ THIS BEFORE CHANGING A ROW BELOW.
+//
+// THE VILLAGE IS DELIBERATELY NOT GRADED. Every house, roof, chimney, tree and base in the town
+// is drawn by render3d/js/render/geometry-town.js, which loads its parts with a plain
+// GLTFLoader and never goes through AssetLoader._fixMaterials. Those materials stay white times
+// their atlas texture, lit by the rig and by nothing else. That is the approved look: the gold
+// roofs and the plaster walls were signed off in exactly that state.
+//
+// THE ROWS IN THIS FILE APPLY ONLY TO WHAT GOES THROUGH AssetLoader: the ground, the trees the
+// stack plants itself, the raiders, the markers. The ground is graded and the town is not, so a
+// multiplier changed here moves one and leaves the other, and a wall that looks wrong afterwards
+// will be three files away from its cause.
+//
+// WIRING THE TOWN INTO THIS PATH WOULD CHANGE THE PICTURE, NOT FIX AN OMISSION. The composed rows
+// are around 0.08 to 0.24 in linear; applied to the village they take it from albedo at full
+// value to a properly graded night wall, which nobody has seen. If someone wants the village
+// graded, that is an art decision with a comparison render attached, not a bug fix.
+// ---------------------------------------------------------------------------------------------
 export const NIGHT_MULTIPLIER = {
   // MEASURED by the light lane, LINEAR space, verified 0/0/0 against its renders column.
   // The stack multiplies in linear, and Color.setRGB() takes working (linear) space by default,
@@ -159,6 +178,8 @@ export const NIGHT_MULTIPLIER = {
  * grade is linear, so composing them here would be a cross-space multiply that reads as a
  * lighting fault. Composition belongs in the one document that states the space of every row.
  */
+// Same rule as NIGHT_MULTIPLIER above: the village does not pass through this table. It exists
+// for materials that go through AssetLoader, and the town is not one of them.
 export const FAMILY_COLOR = {
   // MEASURED and verified by the light lane. LINEAR space, applied as-is: the stack multiplies
   // in linear and Color.setRGB() takes working space by default.
