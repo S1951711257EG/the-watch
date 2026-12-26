@@ -1,4 +1,5 @@
 (function () {
+  const GAP_FALLBACK = 1.2;      // only used when the balance file supplies no usable gap
   const cv = document.getElementById('cv');
   // alpha: the 3D route composites this HUD canvas over the WebGL stage, so it has to be
   // transparent where nothing is drawn. The 2D route paints its own sky over the whole canvas.
@@ -39,9 +40,20 @@
     G.tonightLost = [];
     if (n === 1) { G.runLost = []; G.nightRows = []; }
     HUD.S.bestLit = HUD.S.bestLit == null ? null : HUD.S.bestLit; G.lostRun = false; G.spend = null;
+    // Spawn spacing is the balance lane's, and config.js has carried it all along as gap0/gap1.
+    // The queue is in SECONDS; the wave clock that consumes it is converted to seconds in step().
+    // A missing or nonsense gap is a loud error, not a quiet substitute.
+    let gap0 = Number(cfg.gap0), gap1 = Number(cfg.gap1);
+    if (!isFinite(gap0) || !isFinite(gap1) || gap0 <= 0 || gap1 < gap0) {
+      console.error('[watch] CFG.nights[' + n + '] has no usable spawn gap (gap0=' + cfg.gap0 +
+        ', gap1=' + cfg.gap1 + '); falling back to a named 1.2 s constant. This is a bug in balance.js.');
+      gap0 = gap1 = GAP_FALLBACK;
+    }
     G.spawnQ = [];
+    let at = 0.4;
     for (let i = 0; i < cfg.raiders; i++) {
-      G.spawnQ.push({ at: 0.4 + i * (0.85 + Math.random() * 0.5), fire: G.fires[i % G.fires.length] });
+      G.spawnQ.push({ at: at, fire: G.fires[i % G.fires.length] });
+      at += gap0 + Math.random() * (gap1 - gap0);
     }
     G.speed = cfg.speed;
     G.state = (n === 1) ? 'gate' : 'telegraph';
@@ -213,7 +225,7 @@
       if (G.telegraph > 2200) { G.state = 'wave'; G.spawnT = 0; }
     } else if (G.state === 'wave') {
       G.intensity = 1;
-      G.spawnT += dt;
+      G.spawnT += dt / 1000;      // the queue is in seconds; dt is milliseconds
       while (G.spawnQ.length && G.spawnQ[0].at <= G.spawnT) {
         const s = G.spawnQ.shift();
         E.spawnRaider(s.fire.x);
