@@ -1,6 +1,8 @@
 (function () {
   const cv = document.getElementById('cv');
-  const ctx = cv.getContext('2d', { alpha: false });
+  // alpha: the 3D route composites this HUD canvas over the WebGL stage, so it has to be
+  // transparent where nothing is drawn. The 2D route paints its own sky over the whole canvas.
+  const ctx = cv.getContext('2d', { alpha: true });
   let W0 = 0, H0 = 0, dpr = 1;
   const G = {
     state: 'idle', t: 0, night: 0, clock: 0, telegraph: 0, clearT: 0, spend: null, lostRun: false,
@@ -19,6 +21,7 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     W.resize(W0, H0, dpr);
     A.st.x = W.L.cx; A.st.y = W.L.py(0.52);
+    if (window.R3D && R3D.active) R3D.resize(W0, H0);
   }
 
   function startNight(n) {
@@ -261,9 +264,13 @@
 
   function render() {
     const t = G.clock;
-    W.drawBase(ctx);
+    // On the 3D route the world layers belong to the WebGL stage: this canvas is cleared and
+    // only the layers R3D does not own are drawn on top of it.
+    const gl = !!(window.R3D && R3D.active);
+    if (gl) ctx.clearRect(0, 0, W0, H0); else W.drawBase(ctx);
     const order = (window.THEME && THEME.layers) || Object.keys(DRAW);
     for (let i = 0; i < order.length; i++) {
+      if (gl && R3D.owns(order[i])) continue;
       const fn = DRAW[order[i]];
       if (fn) fn(t);
     }
@@ -283,6 +290,7 @@
     if (window.PERF) PERF.frame(dt);
     step(dt);
     render();
+    if (window.R3D && R3D.active) R3D.frame(dt / 1000);
     requestAnimationFrame(frame);
   }
 

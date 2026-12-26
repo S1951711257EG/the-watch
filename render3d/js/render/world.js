@@ -719,12 +719,34 @@ export class WatchWorld {
   // -------------------------------------------------------------- raiders
 
   _buildRaiders() {
-    this.template = createRaiderTemplate({ height: 1.75 * K * 1.15, color: 0x1a1919, accent: 0x6d2b24, material: this.material('actor') });
+    // A raider has to be findable in a dark frame held at arm's length. At 1.15K he was a black
+    // speck on dark grass; at 1.55K he stands about 45 px tall on a 390-wide phone, which is a
+    // figure rather than a dot. A little emissive keeps him off pure black without lighting him.
+    const H = 1.75 * K * 1.55;
+    const mat = this.material('actor').clone();
+    mat.emissive = new THREE.Color(0x2a1a0c);
+    mat.emissiveIntensity = 0.85;
+    // Depth stays on for the body: drawing figures over the village puts them on the roofs. The
+    // lantern is what stays visible when a near house occludes him (see the lantern pool below).
+    this.template = createRaiderTemplate({ height: H, color: 0x24211f, accent: 0x7d332a, material: mat });
+    // the torch is at the right hand in template space, so the lantern rides the same scale
+    this.lantern = { s: H / 1.75 };
     this.raiderRoot = new THREE.Group();
     this.raiderRoot.name = 'raiders';
     this.group.add(this.raiderRoot);
 
-    // torches are drawn by the glow pool (one additive draw call for every glow in the scene)
+    // The lanterns get their own pool, one extra draw call, because they are drawn with depth
+    // test off: a raider spends much of the pass behind the near houses, and the warm point of
+    // light is what has to stay findable. His body still respects depth; only the light does not.
+    const lanternMat = this.material('fireGlow').clone();
+    lanternMat.depthTest = false;
+    lanternMat.depthWrite = false;
+    this.lanternPool = new InstancePool(new THREE.PlaneGeometry(1, 1), lanternMat, 64, {
+      name: 'lanterns', castShadow: false, receiveShadow: false, colors: true
+    });
+    this.lanternPool.mesh.renderOrder = 900;
+    this.lanternPool.mesh.frustumCulled = false;   // the count changes every frame
+    this.group.add(this.lanternPool.mesh);
   }
 
   _buildParticles() {
@@ -885,19 +907,29 @@ export class WatchWorld {
       }
       actor.update(dt, camera);
 
-      if (r.state === 'walk' && glowIndex < 128) {
+      if (r.state === 'walk' && torch < 30) {
+        // the lantern the 2D build gives him: a wide warm halo with a hot core at the torch hand
+        const s = this.lantern.s;
         actor.mesh.updateMatrixWorld();
-        this._v.set(0.18, 0.58, 0.08).applyMatrix4(actor.mesh.matrixWorld);
-        this._scale.set(0.3, 0.3, 0.3);
+        this._v.set(0.30 * s * 0.85, 1.02 * s, 0.12 * s).applyMatrix4(actor.mesh.matrixWorld);
+
+        this._scale.set(1.25, 1.25, 1.25);
         this._m.compose(this._v, gq, this._scale);
-        this.glowPool.mesh.setMatrixAt(glowIndex, this._m);
-        this.glowPool.mesh.setColorAt(glowIndex, fireColor.clone().multiplyScalar(glowStrength * 0.8));
-        glowIndex++;
+        this.lanternPool.mesh.setMatrixAt(torch * 2, this._m);
+        this.lanternPool.mesh.setColorAt(torch * 2, fireColor.clone().multiplyScalar(0.95));
+
+        this._scale.set(0.36, 0.36, 0.36);
+        this._m.compose(this._v, gq, this._scale);
+        this.lanternPool.mesh.setMatrixAt(torch * 2 + 1, this._m);
+        this.lanternPool.mesh.setColorAt(torch * 2 + 1, new THREE.Color(0xffe2b4).multiplyScalar(1.7));
         torch++;
       }
     }
     this.glowPool.mesh.count = glowIndex;
     this.glowPool.mesh.instanceMatrix.needsUpdate = true;
+    this.lanternPool.mesh.count = torch * 2;
+    this.lanternPool.mesh.instanceMatrix.needsUpdate = true;
+    if (this.lanternPool.mesh.instanceColor) this.lanternPool.mesh.instanceColor.needsUpdate = true;
     if (this.glowPool.mesh.instanceColor) this.glowPool.mesh.instanceColor.needsUpdate = true;
 
     for (const [id, actor] of this.actors) {

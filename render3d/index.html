@@ -19,14 +19,21 @@
 <div id="stage">
   <canvas id="cv"></canvas>
 </div>
-<script src="js/theme.js"></script>
-<script src="js/config.js"></script>
-<script src="js/assets.js"></script>
-<script src="js/world.js"></script>
-<script src="js/entities.js"></script>
-<script src="js/aim.js"></script>
-<script src="js/hud.js"></script>
-<script src="js/game.js"></script>
+<!-- Gameplay lives on main and only on main: balance numbers, teaching, the night flow, the
+     outcome card and audio are the same files the 2D route runs. This page used to carry its own
+     copies of these five scripts, which is why the 3D build had no balance patch, no hint line,
+     no sound and an older night flow. Presentation is all that lives under render3d/. -->
+<script src="../js/theme.js"></script>
+<script src="../js/balance.js"></script>
+<script src="../js/config.js"></script>
+<script src="../js/assets.js"></script>
+<script src="../js/world.js"></script>
+<script src="../js/entities.js"></script>
+<script src="../js/aim.js"></script>
+<script src="../js/hud.js"></script>
+<script src="../js/perf.js"></script>
+<script src="../js/audio.js"></script>
+<script src="../js/game.js"></script>
 <script type="module" src="js/render/boot.js"></script>
 </body>
 </html>
