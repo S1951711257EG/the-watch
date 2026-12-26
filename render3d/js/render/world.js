@@ -767,6 +767,11 @@ export class WatchWorld {
     const S = sim.entities;
     const state = sim.state;
     const w = sim.w, h = sim.h;
+    // the pass, in the sim's own terms, so the depth ramp is measured against the walk the
+    // simulation actually uses rather than a number copied out of the 2D layout
+    const L = (typeof window !== 'undefined' && window.W && window.W.L) || null;
+    this._yTop = L ? L.pathTop : h * 0.408;
+    this._ySpan = Math.max(1, (L ? L.townY : h * 0.665) - this._yTop);
 
     // houses: from the town description when the geometry lane has supplied one, otherwise from
     // the simulation. Both paths end in the same instanced pools, so nothing downstream changes.
@@ -898,7 +903,13 @@ export class WatchWorld {
       const p = this.point(r.x / w, r.y / h);
       const y = this.groundY(p.x, p.z);
       actor.setPosition(p.x, y, p.z);
-      actor.setRotationY(Math.PI + Math.sin(this.time * 0.8 + r.id) * 0.18);
+      // DEPTH. An orthographic camera draws a raider the same size at the top of the pass as at
+      // the town line, and the one thing a player needs every second of a wave is which man is
+      // nearest home. The 2D build bought that with a 0.42 to 1.27 scale ramp; here it is a small
+      // ramp on the actor alone, 1.0 to 1.3, with the lantern doing the rest of the work. Houses,
+      // trees and ground keep their scale: the diorama look depends on it.
+      const depth = Math.max(0, Math.min(1, (r.y - this._yTop) / this._ySpan));
+      actor.mesh.scale.setScalar(1 + 0.3 * depth);
       actor.visible = r.state !== 'gone';
       if (r.state === 'fall') {
         actor.mesh.rotation.z = -Math.min(1.45, r.t * 2.8);
@@ -911,17 +922,20 @@ export class WatchWorld {
         // the lantern the 2D build gives him: a wide warm halo with a hot core at the torch hand
         const s = this.lantern.s;
         actor.mesh.updateMatrixWorld();
+        // matrixWorld already carries the size ramp, so the lantern rides the hand at any depth
         this._v.set(0.30 * s * 0.85, 1.02 * s, 0.12 * s).applyMatrix4(actor.mesh.matrixWorld);
 
-        this._scale.set(1.25, 1.25, 1.25);
+        const d2 = Math.max(0, Math.min(1, (r.y - this._yTop) / this._ySpan));
+        const halo = 0.95 + 0.6 * d2;          // the near lantern is the brighter one
+        this._scale.set(1.25 * halo, 1.25 * halo, 1.25);
         this._m.compose(this._v, gq, this._scale);
         this.lanternPool.mesh.setMatrixAt(torch * 2, this._m);
-        this.lanternPool.mesh.setColorAt(torch * 2, fireColor.clone().multiplyScalar(0.95));
+        this.lanternPool.mesh.setColorAt(torch * 2, fireColor.clone().multiplyScalar(0.55 + 0.85 * d2));
 
-        this._scale.set(0.36, 0.36, 0.36);
+        this._scale.set(0.36 * halo, 0.36 * halo, 0.36);
         this._m.compose(this._v, gq, this._scale);
         this.lanternPool.mesh.setMatrixAt(torch * 2 + 1, this._m);
-        this.lanternPool.mesh.setColorAt(torch * 2 + 1, new THREE.Color(0xffe2b4).multiplyScalar(1.7));
+        this.lanternPool.mesh.setColorAt(torch * 2 + 1, new THREE.Color(0xffe2b4).multiplyScalar(1.2 + 1.0 * d2));
         torch++;
       }
     }
