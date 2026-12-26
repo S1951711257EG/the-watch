@@ -1,0 +1,313 @@
+{
+ "version": 1,
+ "unit": "metre",
+ "board": {
+  "width": 15,
+  "depth": 50
+ },
+ "footprint": {
+  "width": 12,
+  "depth": 34
+ },
+ "path": [
+  {
+   "x": 0.5,
+   "z": 0
+  },
+  {
+   "x": 0.9,
+   "z": -7
+  },
+  {
+   "x": -0.6,
+   "z": -14
+  },
+  {
+   "x": 0.5,
+   "z": -20
+  },
+  {
+   "x": 0,
+   "z": -24.1
+  }
+ ],
+ "pathWidth": {
+  "start": 1.9,
+  "end": 3,
+  "slot": "ground.path"
+ },
+ "groups": [
+  {
+   "id": "g0",
+   "houses": [
+    {
+     "slot": "town.house",
+     "x": -4.6,
+     "z": -18,
+     "w": 2.6,
+     "d": 2.2,
+     "h": 1.7,
+     "rotationY": 0.15,
+     "chimney": 0.6,
+     "roof": "high"
+    },
+    {
+     "slot": "town.house",
+     "x": 4.7,
+     "z": -20.5,
+     "w": 2.4,
+     "d": 2.1,
+     "h": 1.6,
+     "rotationY": -0.16,
+     "chimney": 0.88,
+     "roof": "high"
+    }
+   ]
+  },
+  {
+   "id": "g1",
+   "houses": [
+    {
+     "slot": "town.house",
+     "x": -4.6,
+     "z": -23.5,
+     "w": 2.2,
+     "d": 2,
+     "h": 1.45,
+     "rotationY": -0.31,
+     "chimney": 1.02,
+     "roof": "high"
+    },
+    {
+     "slot": "town.house",
+     "x": 4.7,
+     "z": -26,
+     "w": 2.6,
+     "d": 2.2,
+     "h": 1.9,
+     "rotationY": 0.3,
+     "chimney": 0.6,
+     "roof": "high"
+    },
+    {
+     "slot": "town.landmark",
+     "x": 0,
+     "z": -25,
+     "w": 3.4,
+     "d": 3,
+     "h": 2.9,
+     "rotationY": 0.2,
+     "chimney": 1.2,
+     "roof": "high"
+    }
+   ]
+  },
+  {
+   "id": "g2",
+   "houses": [
+    {
+     "slot": "town.house",
+     "x": -4.6,
+     "z": -29,
+     "w": 2.7,
+     "d": 2.2,
+     "h": 2,
+     "rotationY": 0.09,
+     "chimney": 0.74,
+     "roof": "high"
+    },
+    {
+     "slot": "town.house",
+     "x": 4.7,
+     "z": -31.5,
+     "w": 2.2,
+     "d": 1.9,
+     "h": 1.5,
+     "rotationY": -0.1,
+     "chimney": 1.02,
+     "roof": "high"
+    }
+   ]
+  },
+  {
+   "id": "g3",
+   "houses": [
+    {
+     "slot": "town.house",
+     "x": -4.6,
+     "z": -34.5,
+     "w": 2.3,
+     "d": 2,
+     "h": 1.55,
+     "rotationY": -0.25,
+     "chimney": 1.1600000000000001,
+     "roof": "high"
+    },
+    {
+     "slot": "town.house",
+     "x": 4.7,
+     "z": -37,
+     "w": 2.5,
+     "d": 2.1,
+     "h": 1.8,
+     "rotationY": 0.24,
+     "chimney": 0.74,
+     "roof": "high"
+    }
+   ]
+  }
+ ],
+ "landmark": {
+  "slot": "town.landmark",
+  "x": 0,
+  "z": -25,
+  "rotationY": 0.2
+ },
+ "trees": [
+  {
+   "x": 7.2,
+   "z": -27,
+   "scale": 0.8,
+   "slot": "treeline.conifer"
+  },
+  {
+   "x": -7.2,
+   "z": -36,
+   "scale": 0.9,
+   "slot": "treeline.conifer"
+  },
+  {
+   "x": 6.8,
+   "z": -15.5,
+   "scale": 0.82,
+   "slot": "treeline.conifer"
+  },
+  {
+   "x": -8.9,
+   "z": -18.7,
+   "scale": 0.65,
+   "slot": "treeline.conifer"
+  },
+  {
+   "x": -8,
+   "z": -17,
+   "scale": 0.83,
+   "slot": "treeline.conifer"
+  },
+  {
+   "x": -8.7,
+   "z": -39.7,
+   "scale": 0.83,
+   "slot": "treeline.conifer"
+  },
+  {
+   "x": -7.8,
+   "z": -38,
+   "scale": 1,
+   "slot": "treeline.conifer"
+  },
+  {
+   "x": 7.8,
+   "z": -33.7,
+   "scale": 1,
+   "slot": "treeline.conifer"
+  },
+  {
+   "x": 8.7,
+   "z": -32,
+   "scale": 0.77,
+   "slot": "treeline.conifer"
+  },
+  {
+   "x": -6.5,
+   "z": -46.7,
+   "scale": 0.77,
+   "slot": "treeline.conifer"
+  },
+  {
+   "x": -5.6,
+   "z": -45,
+   "scale": 0.95,
+   "slot": "treeline.conifer"
+  },
+  {
+   "x": -3,
+   "z": -46.5,
+   "scale": 0.57,
+   "slot": "treeline.conifer"
+  },
+  {
+   "x": -0.4,
+   "z": -46.5,
+   "scale": 0.64,
+   "slot": "treeline.conifer"
+  },
+  {
+   "x": 2.2,
+   "z": -46.5,
+   "scale": 0.7,
+   "slot": "treeline.conifer"
+  }
+ ],
+ "sites": [
+  {
+   "id": "s0",
+   "x": 2.4,
+   "z": -8,
+   "state": "site"
+  },
+  {
+   "id": "s1",
+   "x": -2.6,
+   "z": -15,
+   "state": "building",
+   "build": 0.45
+  },
+  {
+   "id": "s2",
+   "x": 2.6,
+   "z": -21.5,
+   "state": "built"
+  },
+  {
+   "id": "s3",
+   "x": -2.4,
+   "z": -27,
+   "state": "site"
+  }
+ ],
+ "bell": {
+  "slot": "town.bell",
+  "x": 0,
+  "z": -26.8
+ },
+ "slots": {
+  "town.house": {
+   "file": "models/town/town.wall.glb",
+   "parts": [
+    "town.wall",
+    "town.roof.high",
+    "town.gable.high",
+    "town.chimney"
+   ]
+  },
+  "town.landmark": {
+   "file": "models/town/town.wall.glb",
+   "parts": [
+    "town.wall",
+    "town.roof.high",
+    "town.gable.high",
+    "town.chimney"
+   ]
+  },
+  "ground.path": {
+   "file": null
+  },
+  "treeline.conifer": {
+   "file": null
+  },
+  "town.bell": {
+   "file": "models/town/bell.glb"
+  }
+ }
+}

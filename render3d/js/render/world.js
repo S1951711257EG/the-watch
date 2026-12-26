@@ -591,7 +591,8 @@ export class WatchWorld {
     const housePools = this.housePools;
     housePools.forEach(p => { p.count = 0; });
     let windows = 0;
-    if (this.town && this.town.houseCount) {
+    if (this.geometryTown) { /* real slot models, drawn by geometry-town.js */
+    } else if (this.town && this.town.houseCount) {
       let i = 0;
       const place = (h) => {
         const variant = h.slot % 3;
@@ -639,9 +640,9 @@ export class WatchWorld {
     housePools.forEach(p => { p.commit(); p.mesh.count = p.count; });
     if (this.contactPool.mesh.visible) {
       this.contactPool.count = 0;
-      const src = this.town && this.town.houseCount
+      const src = this.geometryTown ? [] : (this.town && this.town.houseCount
         ? this.town.clusters.reduce((a, c) => a.concat(c.houses), [])
-        : S.houses.map((house) => { const p = this.point(house.x / w, house.y / h); return { x: p.x, z: p.z }; });
+        : S.houses.map((house) => { const p = this.point(house.x / w, house.y / h); return { x: p.x, z: p.z }; }));
       src.forEach((house) => {
         const p = { x: house.x, z: house.z };
         this.contactPool.add({
@@ -656,7 +657,8 @@ export class WatchWorld {
 
     // build sites
     this.sitePool.count = 0;
-    (sim.sites || []).forEach(site => {
+    const SITES_HIDDEN = !!this.geometryTown;   // real models own the ground; no pads
+    if (!SITES_HIDDEN) (sim.sites || []).forEach(site => {
       const built = S.defs.some(d => Math.abs(d.x - site.x * w) < 2 && Math.abs(d.y - site.y * h) < 2);
       if (built) return;
       const p = this.point(site.x, site.y);

@@ -165,6 +165,20 @@ async function boot() {
   R3D.stack = stack;
   R3D.camera = iso;
 
+  // ---- the town: the world lane's layout, then the world lane's real models -----------------
+  try {
+    await world.loadTown('data/town.json');
+  } catch (e) {
+    R3D.townError = 'town.json: ' + String(e && e.message || e);
+  }
+  try {
+    const mod = await import('./geometry-town.js');
+    R3D.townStats = await mod.buildGeometryTown({ world, town: world.town, base: '../models/' });
+  } catch (e) {
+    R3D.townError = 'models: ' + String(e && e.message || e);
+    console.error('[R3D] town models failed', e);
+  }
+
   // fire lights: the nearest three only, never more, never casting shadows
   const fires = world.firePositions ? world.firePositions() : [];
   fires.slice(0, 3).forEach(f => {
