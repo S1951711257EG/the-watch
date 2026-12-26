@@ -88,7 +88,7 @@ export function makeGroundMapper(camera, width, height) {
 // 26 px per world unit means the visible world is (w/26) x (h/26) units: 15 x 32 on a 390x844
 // phone. Because it is orthographic, the shadow frustum maps almost 1:1 onto it, and distance
 // fog would band across the frame, so depth cueing comes from the rig and the palette instead.
-export const CAMERA = { pxPerUnit: 26, pitchDeg: 40, yawDeg: 45, distance: 60 };
+export const CAMERA = { pxPerUnit: 28, pitchDeg: 35, yawDeg: 45, distance: 60 };
 
 // ONE WORLD UNIT = ONE METRE. The board is 15 units across and 50 deep, its centre at
 // (0, 0, -25), the town footprint 12 by 34 centred on the same point. Pan clamps are +/-9
