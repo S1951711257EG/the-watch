@@ -140,6 +140,11 @@
     const r = cv.getBoundingClientRect();
     const x = (e.clientX - r.left), y = (e.clientY - r.top);
     if (kind === 'down') {
+      const mr = HUD.muteRect();
+      if (x >= mr.x && x <= mr.x + mr.w && y >= mr.y && y <= mr.y + mr.h) {
+        if (window.SND) { SND.toggleMute(); if (SND.unlock) SND.unlock(); if (SND.play) SND.play('ui_tap'); }
+        return;
+      }
       downAt = performance.now(); downX = x; downY = y;
       if (G.state === 'outcome') {
         if (G.outcome && G.outcome.t > 500) {
@@ -248,6 +253,7 @@
       if (G.teach && (G.state === 'gate' || G.state === 'telegraph' || G.state === 'wave')) HUD.drawTeach(ctx, t, G.teachStage);
       if (G.emptyFlash > 0) HUD.drawEmpty(ctx, t, G.emptyFlash);
       if (G.spend) HUD.drawSpend(ctx, G.spend, t);
+      HUD.drawMute(ctx);
     },
     nightLabel: function (t) { HUD.drawNightLabel(ctx, t, G.state === 'outcome' ? 0 : 0.9); },
     outcome: function (t) { if (G.state === 'outcome' && G.outcome) HUD.drawOutcome(ctx, G.outcome, t); }

@@ -269,6 +269,54 @@ window.HUD = (function () {
     }
   }
 
+
+  // The mute chip: the only reachable control for sound. Top right, small, quiet.
+  function muteRect() {
+    const w = W.w, u = Math.min(w * 0.062, 26);
+    return { x: w - u * 1.9, y: u * 0.62, w: u * 1.5, h: u * 1.5 };
+  }
+
+  function drawMute(ctx) {
+    const SND = window.SND;
+    if (!SND) return;
+    const r = muteRect();
+    ctx.save();
+    ctx.strokeStyle = 'rgba(226,232,240,0.34)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    if (ctx.roundRect) { ctx.roundRect(r.x, r.y, r.w, r.h, r.h * 0.28); } else { ctx.rect(r.x, r.y, r.w, r.h); }
+    ctx.stroke();
+    const on = !SND.muted;
+    const cx = r.x + r.w * 0.34, cy = r.y + r.h * 0.5, u = r.w * 0.16;
+    ctx.fillStyle = on ? 'rgba(232,184,119,0.9)' : 'rgba(226,232,240,0.42)';
+    ctx.beginPath();
+    ctx.moveTo(cx - u, cy - u * 0.55);
+    ctx.lineTo(cx, cy - u * 0.55);
+    ctx.lineTo(cx + u * 1.1, cy - u * 1.25);
+    ctx.lineTo(cx + u * 1.1, cy + u * 1.25);
+    ctx.lineTo(cx, cy + u * 0.55);
+    ctx.lineTo(cx - u, cy + u * 0.55);
+    ctx.closePath();
+    ctx.fill();
+    if (on) {
+      ctx.strokeStyle = 'rgba(232,184,119,0.75)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(cx + u * 1.5, cy, u * 0.85, -0.8, 0.8);
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = 'rgba(226,232,240,0.5)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(cx + u * 1.5, cy - u * 0.8);
+      ctx.lineTo(cx + u * 2.6, cy + u * 0.8);
+      ctx.moveTo(cx + u * 2.6, cy - u * 0.8);
+      ctx.lineTo(cx + u * 1.5, cy + u * 0.8);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function drawOutcome(ctx, o, t) {
     const w = W.w, h = W.h;
     const a = Math.min(1, o.t / 500);
@@ -342,7 +390,7 @@ window.HUD = (function () {
     ctx.restore();
   }
 
-  return { S: S, drawTeach: drawTeach, drawEmpty: drawEmpty, setNight: setNight, setPowder: setPowder, swingBell: swingBell,
+  return { S: S, muteRect: muteRect, drawMute: drawMute, drawTeach: drawTeach, drawEmpty: drawEmpty, setNight: setNight, setPowder: setPowder, swingBell: swingBell,
     drawPowder: drawPowder, drawBell: drawBell, drawSites: drawSites,
     drawNightLabel: drawNightLabel, drawHint: drawHint, drawOutcome: drawOutcome,
     drawSpend: drawSpend, cartPos: cartPos };
