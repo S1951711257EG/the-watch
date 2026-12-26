@@ -29,11 +29,13 @@ These are in hand and also CC0, kept as spares: Furniture Kit, Animated Characte
 
 | Asset | File | Author | Licence | Commercial use | Source URL read | Date |
 | --- | --- | --- | --- | --- | --- | --- |
-| Bell (church bell, 779 tris) | `models/pizza/bell.glb` | Poly Pizza community upload | Creative Commons Zero (CC0 1.0) | Yes, public domain dedication | https://poly.pizza/m/cILuaO115Y | 26 December 2026 |
+| Bell, church bell, 779 tris. Checked and **not used**; the bell we ship is our own build, recorded in the paragraph below | not committed; inspected in the pack download | Poly Pizza community upload | Creative Commons Zero (CC0 1.0) | Yes, public domain dedication | https://poly.pizza/m/cILuaO115Y | 26 December 2026 |
 
-The bell's licence was read on its own model page, which reports `"Licence":"CC0 1.0"`, and the file itself came from the page's own model URL, not a mirror. It is the only asset in the library that does not come from Kenney.
+The bell's licence was read on its own model page, which reports `"Licence":"CC0 1.0"`, and the file itself came from the page's own model URL, not a mirror. It is the only third-party asset that cleared the licence check, and it was still not used.
 
-Seven CC-BY 3.0 bells were inspected and rejected in favour of this one; they are listed in INVENTORY.md with their triangle counts. Nothing in the shipped library carries an attribution requirement beyond Kenney's optional credit.
+The bell we ship is `models/town/town.bell.glb`: 244 triangles, no texture, one vertex-coloured material, generator `THE WATCH pieces (built for Instinct)`. It is our own build, it comes from no pack and no upload, and no third-party licence attaches to it. That is why the row above records the Quaternius bell as checked and not used rather than as a source.
+
+Seven CC-BY 3.0 bells were inspected and rejected; they are listed in INVENTORY.md with their triangle counts. Nothing in the shipped library carries an attribution requirement beyond Kenney's optional credit.
 
 ---
 
