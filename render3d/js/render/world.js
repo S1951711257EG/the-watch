@@ -420,13 +420,49 @@ export class WatchWorld {
 
   // -------------------------------------------------------------- ground
 
+  /** The road as a ribbon of quads: a real edge for about four triangles a segment. */
+  _buildPath(roadPts) {
+    if (!roadPts || roadPts.length < 2) return;
+    if (this.pathMesh) { this.group.remove(this.pathMesh); this.pathMesh = null; }
+    const halfW = Math.max(0.72, this.village.r * 0.085);
+    const lift = 0.07;                        // above the ground so it never z-fights
+    const verts = [], idx = [];
+    const up = new THREE.Vector3(0, 1, 0), t = new THREE.Vector3(), n = new THREE.Vector3();
+    for (let i = 0; i < roadPts.length; i++) {
+      const a = roadPts[Math.max(0, i - 1)], b = roadPts[Math.min(roadPts.length - 1, i + 1)];
+      t.set(b.x - a.x, 0, b.z - a.z);
+      if (t.lengthSq() < 1e-9) t.set(0, 0, -1);
+      t.normalize();
+      n.crossVectors(up, t).normalize().multiplyScalar(halfW);
+      const p = roadPts[i];
+      verts.push(p.x - n.x, this.groundY(p.x - n.x, p.z - n.z) + lift, p.z - n.z);
+      verts.push(p.x + n.x, this.groundY(p.x + n.x, p.z + n.z) + lift, p.z + n.z);
+      if (i > 0) {
+        const k = (i - 1) * 2;
+        idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    const dirt = new THREE.Color(PALETTE.dirt).multiplyScalar(1.06);   // inside the ground's value range
+    // DoubleSide: the strip's winding depends on which way the road runs, and a single-sided
+    // ribbon is invisible from above if it comes out clockwise
+    const m = new THREE.MeshStandardMaterial({ color: dirt, roughness: 0.96, metalness: 0, side: THREE.DoubleSide });
+    this.pathMesh = new THREE.Mesh(g, m);
+    this.pathMesh.name = 'path';
+    this.pathMesh.receiveShadow = true;
+    this.group.add(this.pathMesh);
+  }
+
   _buildGround() {
     // sized to the board so the sky dome behind it can be seen: the old 70x70 quad
     // covered the whole frame and is why the sky, stars and horizon glow were never visible.
     // Sized to the board, not to a 70-unit field: a square that wide puts its far CORNER past
     // the top of the frame at 45 degrees of yaw, so the sky dome behind it is never seen.
     const GW = 70, GD = 80;   // in VIEW space: across the frame, and along the view axis
-    const seg = 220;   // dense enough for the path's vertex painting to resolve an edge
+    const seg = 84;
     const geo = new THREE.PlaneGeometry(GW, GD, seg, seg);
     geo.rotateX(-Math.PI / 2);
     // square the quad to the VIEW, not to the world: at 45 degrees of yaw a world-aligned quad
@@ -446,10 +482,15 @@ export class WatchWorld {
     const tmp = new THREE.Color();
 
     // the road: a band down the middle of the sim's pass, widening into the village
+    // the track runs the full depth of the frame: it comes over the far rise, through the
+    // village, and out past the watch post, so it is never only visible in the gaps between
+    // houses. v is the screen fraction it is measured against, not a world axis.
     const roadPts = [];
-    for (let i = 0; i <= 12; i++) {
-      const v = 0.40 + (0.68 - 0.40) * (i / 12);
-      roadPts.push(this.point(0.5 + Math.sin(i * 0.9) * 0.05, v));
+    const RN = 16, V0 = 0.38, V1 = 0.80;
+    for (let i = 0; i <= RN; i++) {
+      const t = i / RN;
+      const v = V0 + (V1 - V0) * t;
+      roadPts.push(this.point(0.5 + Math.sin(t * Math.PI * 1.6) * 0.045, v));
     }
 
     for (let i = 0; i < pos.count; i++) {
@@ -467,8 +508,9 @@ export class WatchWorld {
       }
       // a path needs an EDGE: a narrow hard core with a short falloff, not a wide soft ramp,
       // which is what made this read as a smudge on the lens rather than a road
-      const width = Math.max(0.5, this.village.r * 0.07);
-      const path = 1 - Math.min(1, Math.max(0, (rd - width) / (width * 0.22)));
+      // the path is its own quad strip now (see _buildPath): vertex painting can never give it
+      // an edge, and raising the ground's density to fake one cost 80,000 triangles.
+      const path = 0;
       const patch = 0.94 + (Math.sin(x * 0.7 + z * 0.5) * 0.5 + 0.5) * 0.12 + (this.rnd() - 0.5) * 0.05;
       tmp.copy(grass).multiplyScalar(patch);
       if (path > 0) tmp.lerp(dirt, path);
@@ -482,6 +524,7 @@ export class WatchWorld {
     this.ground.name = 'ground';
     this.ground.receiveShadow = true;
     this.group.add(this.ground);
+    this._buildPath(roadPts);
   }
 
   // -------------------------------------------------------------- trees
