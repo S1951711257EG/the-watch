@@ -781,6 +781,9 @@ export class WatchWorld {
     const emitters = [];
     fires.forEach((f) => {
       const p = this.point(f.x / w, f.y / h);
+      // the sim's fire rows sit above the mapped board: without this clamp they land past the
+      // board's far edge and read as lamps hanging in the sky
+      if (p.z < -48) p.z = -48;
       const y = this.groundY(p.x, p.z);
       this.brazierPool.add({ position: [p.x, y, p.z], scale: [1, 1, 1] });
       emitters.push({ x: p.x, y: y + 0.52, z: p.z, scale: 1 });
