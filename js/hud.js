@@ -258,6 +258,17 @@ window.HUD = (function () {
       ctx.fillStyle = '#0a0806';
       ctx.fillRect(x + w * 0.22, y + h * 0.34, w * 0.20, h * 0.34);
       ctx.fillRect(x + w * 0.58, y + h * 0.34, w * 0.20, h * 0.34);
+      // a dark house on a dark ground still has to be countable: one hairline silhouette
+      ctx.strokeStyle = 'rgba(226,232,240,0.26)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x - w * 0.12, y + 1);
+      ctx.lineTo(x + w / 2, y - h * 0.45);
+      ctx.lineTo(x + w * 1.12, y + 1);
+      ctx.lineTo(x + w * 1.12, y + h + 1);
+      ctx.lineTo(x - w * 0.12, y + h + 1);
+      ctx.closePath();
+      ctx.stroke();
     }
     if (lostTonight) {
       ctx.strokeStyle = '#c2452d';
@@ -335,6 +346,16 @@ window.HUD = (function () {
     const totalW = n * hw + (n - 1) * gap;
     const x0 = (w - totalW) / 2;
     const rowY = h * 0.235;
+    // A band behind the row. The card sits over the live scene, and on the 3D route a lit house
+    // stands right behind these glyphs: an unlit house is near-black and vanished into it, which
+    // is how nine houses read as eight.
+    const band = ctx.createLinearGradient(0, rowY - hh * 0.95, 0, rowY + hh * 1.05);
+    band.addColorStop(0, 'rgba(3,5,10,0)');
+    band.addColorStop(0.35, 'rgba(3,5,10,0.62)');
+    band.addColorStop(0.65, 'rgba(3,5,10,0.62)');
+    band.addColorStop(1, 'rgba(3,5,10,0)');
+    ctx.fillStyle = band;
+    ctx.fillRect(0, rowY - hh * 0.95, w, hh * 2.0);
     for (let i = 0; i < n; i++) {
       const lit = !o.rows.length ? true : true;
       const isLost = (function () {

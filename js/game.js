@@ -200,6 +200,11 @@
     if (G.flash > 0) G.flash = Math.max(0, G.flash - dtReal / 260);
     if (G.emptyFlash > 0) G.emptyFlash = Math.max(0, G.emptyFlash - dtReal / 900);
     if (G.teachHint > 0) G.teachHint = Math.max(0, G.teachHint - dtReal / 1200);
+    if (G.teach && (G.teachFade || 0) < 1) {
+      const thrown = HUD.S.spent.length > 0 || G.killed > 0;
+      const inVillage = E.S.raiders.some(function (r) { return r.state === 'walk' && r.y > W.L.py(0.40); });
+      if (thrown || inVillage) G.teachFade = Math.min(1, (G.teachFade || 0) + dtReal / 600);
+    }
     if (G.spend) { G.spend.t += dtReal; if (G.spend.t > 460) G.spend = null; }
 
     if (G.state === 'telegraph') {
@@ -253,7 +258,18 @@
     rifle: function (t) { W.drawRifle(ctx, t, A.st); },
     overlay: function (t) {
       if (G.state !== 'outcome' && G.state !== 'over') A.drawOverlay(ctx, t);
-      if (G.teach && (G.state === 'gate' || G.state === 'telegraph' || G.state === 'wave')) HUD.drawTeach(ctx, t, G.teachStage);
+      // The teaching text lives where the raiders walk, which is right while the gate is up and
+      // wrong the moment the pass is live. It fades the first time the player throws a cartridge
+      // or the first raider reaches the village, whichever comes first.
+      if (G.teach && (G.state === 'gate' || G.state === 'telegraph' || G.state === 'wave')) {
+        const fade = 1 - (G.teachFade || 0);
+        if (fade > 0.01) {
+          ctx.save();
+          ctx.globalAlpha = fade;
+          HUD.drawTeach(ctx, t, G.teachStage);
+          ctx.restore();
+        }
+      }
       if (G.emptyFlash > 0) HUD.drawEmpty(ctx, t, G.emptyFlash);
       if (G.spend) HUD.drawSpend(ctx, G.spend, t);
       HUD.drawMute(ctx);
