@@ -425,11 +425,17 @@ export class WatchWorld {
     // covered the whole frame and is why the sky, stars and horizon glow were never visible.
     // Sized to the board, not to a 70-unit field: a square that wide puts its far CORNER past
     // the top of the frame at 45 degrees of yaw, so the sky dome behind it is never seen.
-    const GW = 40, GD = 60;
+    const GW = 70, GD = 80;   // in VIEW space: across the frame, and along the view axis
     const seg = 84;
     const geo = new THREE.PlaneGeometry(GW, GD, seg, seg);
     geo.rotateX(-Math.PI / 2);
-    geo.translate(this.village.x, 0, -20);   // far edge at z -50 (the board's far edge)
+    // square the quad to the VIEW, not to the world: at 45 degrees of yaw a world-aligned quad
+    // projects as a diamond and its far edge lands as a diagonal with sky in one corner.
+    const YAW = Math.PI / 4;              // CAMERA.yawDeg in boot.js
+    geo.rotateY(YAW);
+    // put the far edge's midpoint on the board's far edge at z -50, so the horizon is a
+    // straight horizontal line across the frame whatever the yaw is
+    geo.translate(this.village.x + Math.sin(YAW) * (GD / 2), 0, -50 + Math.cos(YAW) * (GD / 2));
     const pos = geo.attributes.position;
     const colors = new Float32Array(pos.count * 3);
     // The material IS the palette row. No shadow row mixed in, no night multiplier on top:
