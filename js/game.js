@@ -11,6 +11,28 @@
     outcome: null, nightStartPowder: 0, flash: 0, lastT: 0
   };
 
+  // Sound is asked for by name, never by path, and every call is silent-safe: if the module is
+  // missing, still decoding, or was never unlocked by a real touch, these do nothing and the
+  // game plays on. The names are the entries in assets/audio/manifest.json and nothing else.
+  function snd(name, o) { if (window.SND && SND.play) SND.play(name, o); }
+  function loopSnd(name, o) { if (window.SND && SND.loop) SND.loop(name, o); }
+  function stopSnd(name, fade) { if (window.SND && SND.stop) SND.stop(name, fade); }
+  function marchSnd(on) { if (window.SND && SND.march) SND.march(on); }
+  // The treeline can light before the manifest has decoded, which is the first few hundred
+  // milliseconds of the first night. That one ambient cue waits for ready instead of being lost.
+  // Everything the player causes is played at the instant it happens.
+  function sndSoon(name, o) {
+    if (!window.SND) return;
+    if (SND.ready) { SND.play(name, o); return; }
+    if (SND.onReady) SND.onReady(function () { SND.play(name, o); });
+  }
+  let bedOn = false;
+  function startBed() {
+    if (bedOn || !(window.SND && SND.ready)) return;
+    bedOn = true;
+    loopSnd('night_bed');
+  }
+
   function resize() {
     W0 = Math.max(280, window.innerWidth);
     H0 = Math.max(420, window.innerHeight);
@@ -61,6 +83,13 @@
     G.teachStage = 'gate';
     HUD.swingBell(1);
     if (n === 1) HUD.S.hint = 1;
+    // The bed runs under the whole night and the previous night's loops are closed out here,
+    // because a night can end early and restart inside the same page load.
+    stopSnd('house_burn', 0.5);
+    marchSnd(false);
+    bedOn = false;
+    startBed();
+    if (G.state === 'telegraph') sndSoon('fire_ignite');
   }
 
   function spendShot() {
@@ -94,6 +123,7 @@
       HUD.S.spent.push({ t: 0 });
     }
     E.addDef(site);
+    snd('build_' + site.type);
     // THE SPEND: the cartridges the player will never fire, crossing the screen
     G.spend = { t: 0, cost: cost, type: site.type, from: from,
       to: { x: W.L.px(site.x), y: W.L.py(site.y) } };
@@ -124,6 +154,11 @@
     G.state = 'outcome';
     G.outcome = nightLines();
     HUD.S.outcome = G.outcome;
+    stopSnd('night_bed', 0.8);
+    stopSnd('house_burn', 0.6);
+    marchSnd(false);
+    bedOn = false;
+    snd('night_end');
   }
 
   function onShot(res) {
@@ -132,12 +167,15 @@
       return;
     }
     if (!spendShot()) return;
+    snd('rifle');
+    snd('cartridge');
     if (res && res.result === 'kill') { G.teach = false; }
     G.flash = 1;
     HUD.S.hint = 0;
     if (res.target) {
       if (res.result === 'kill' && res.target.state === 'walk') {
         res.target.state = 'fall'; res.target.t = 0; G.killed++;
+        snd('raider_die');
       } else if (res.result === 'graze' && res.target.state === 'walk') {
         res.target.stag = 1;
         res.target.stagT = ((window.BAL && BAL.raider.staggerMs) || 6000) / 1000;
@@ -154,6 +192,9 @@
   function pointer(e, kind) {
     const r = cv.getBoundingClientRect();
     const x = (e.clientX - r.left), y = (e.clientY - r.top);
+    // The first touch is the only thing that can start audio on a phone: the context is created
+    // suspended and only a real gesture may resume it.
+    if (kind === 'down' && window.SND && SND.unlock) SND.unlock();
     if (kind === 'down') {
       const mr = HUD.muteRect();
       if (x >= mr.x && x <= mr.x + mr.w && y >= mr.y && y <= mr.y + mr.h) {
@@ -168,16 +209,18 @@
         return;
       }
       if (G.state === 'over') { startNight(1); return; }
-      if (G.state === 'gate') { G.state = 'telegraph'; G.teachStage = 'play'; return; }
+      if (G.state === 'gate') { G.state = 'telegraph'; G.teachStage = 'play'; sndSoon('fire_ignite'); return; }
       if (G.state !== 'wave' && G.state !== 'telegraph') return;
-      if (HUD.S.powder <= 0) { G.flash = 1; G.emptyFlash = 1; return; }
+      if (HUD.S.powder <= 0) { G.flash = 1; G.emptyFlash = 1; snd('empty'); return; }
       pendingSite = siteAt(x, y);
       if (pendingSite) {
         holdTimer = setTimeout(function () {
           holdTimer = null; pendingSite = null; A.press(x, y);
+          if (A.st.exhaling) snd('breath_in');
         }, 170);
       } else {
         A.press(x, y);
+        if (A.st.exhaling) snd('breath_in');
       }
     } else if (kind === 'move') {
       if (pendingSite && Math.hypot(x - downX, y - downY) > 12) {
@@ -189,7 +232,10 @@
       if (pendingSite) { const s = pendingSite; pendingSite = null; buildSite(s); return; }
       if (A.st.exhaling) {
         const res = A.release();
-        if (res) onShot(res);
+        if (res) {
+          if (A.st.gasp > 0.9) snd('gasp'); else snd('breath_out');
+          onShot(res);
+        }
       }
     }
   }
@@ -222,7 +268,7 @@
     if (G.state === 'telegraph') {
       G.telegraph += dtReal;
       G.intensity = Math.min(1, G.telegraph / 1800);
-      if (G.telegraph > 2200) { G.state = 'wave'; G.spawnT = 0; }
+      if (G.telegraph > 2200) { G.state = 'wave'; G.spawnT = 0; snd('bell_warn'); marchSnd(true); }
     } else if (G.state === 'wave') {
       G.intensity = 1;
       G.spawnT += dt / 1000;      // the queue is in seconds; dt is milliseconds
@@ -243,8 +289,10 @@
           if (id != null && G.tonightLost.indexOf(id) < 0) G.tonightLost.push(id);
           if (id != null && G.runLost.indexOf(id) < 0 && G.runLost.length < CFG.houseCount) G.runLost.push(id);
           HUD.swingBell(1);
+          snd('bell_alarm');
+          if (ev.house) { snd('house_ignite'); loopSnd('house_burn'); }
         }
-        if (ev.type === 'mine') HUD.swingBell(0.7);
+        if (ev.type === 'mine') { HUD.swingBell(0.7); snd('mine_blast'); }
       });
       E.S.events.length = 0;
       if (G.state === 'wave' && G.spawnQ.length === 0 && E.S.raiders.length === 0) {
@@ -323,6 +371,7 @@
   }
 
   ART.load();
+  if (window.SND && SND.onReady) SND.onReady(startBed);
   resize();
   startNight(1);
   window.__WATCH = G;

@@ -8,6 +8,21 @@
   var MANIFEST = 'assets/audio/manifest.json';
   var MUTE_KEY = 'watch.sound.muted';
 
+  // Every path here is root-relative through PATHS. A bare relative path resolves against the
+  // page, so on the 3D route it pointed at render3d/assets/audio/ and 404'd: the game had no
+  // sound at all there while working on the 2D route.
+  function P(p) { return window.PATHS ? PATHS.url(p) : p; }
+
+  // Called once when the manifest is decoded. Loops and anything that must survive the first
+  // touch wait for this instead of racing it.
+  var readyFns = [];
+  function onReady(fn) {
+    if (typeof fn !== 'function') return function () {};
+    if (S.ready) { fn(); return function () {}; }
+    readyFns.push(fn);
+    return function () { var i = readyFns.indexOf(fn); if (i >= 0) readyFns.splice(i, 1); };
+  }
+
   var S = {
     ctx: null, master: null, comp: null, manifest: null, ready: false, muted: false,
     buffers: {}, failed: {}, loops: {}, voices: {}, marchTimer: null, marchOn: false,
@@ -55,7 +70,7 @@
   }
 
   function url(file) {
-    return ((S.manifest && S.manifest.base) || 'assets/audio/') + file.src;
+    return P(((S.manifest && S.manifest.base) || 'assets/audio/') + file.src);
   }
 
   function loadBuffer(file) {
@@ -82,7 +97,7 @@
   function init() {
     if (S.loading) return S.loading;
     if (!ensureCtx()) return Promise.resolve(null);
-    S.loading = fetch(MANIFEST).then(function (r) {
+    S.loading = fetch(P(MANIFEST)).then(function (r) {
       if (!r.ok) throw new Error('manifest HTTP ' + r.status);
       return r.json();
     }).then(function (m) {
@@ -98,6 +113,8 @@
     }).then(function () {
       S.ready = true;
       log('ready', Object.keys(S.buffers).length, 'buffers');
+      var waiters = readyFns.splice(0);
+      for (var w = 0; w < waiters.length; w++) safe(waiters[w]);
       return S.manifest;
     }).catch(function (e) {
       S.ready = false;
@@ -254,7 +271,7 @@
   var api = {
     init: init, unlock: unlock, play: play, loop: loop, stop: stop, stopAll: stopAll,
     gain: setLoopGain, march: march, setMuted: setMuted, toggleMute: toggleMute,
-    setMaster: setMaster,
+    setMaster: setMaster, onReady: onReady,
     get muted() { return S.muted; },
     get ready() { return S.ready; },
     get manifest() { return S.manifest; },

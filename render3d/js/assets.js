@@ -3,6 +3,8 @@
 // procedural version in world.js / entities.js / hud.js / aim.js.
 window.ART = (function () {
   const SLOTS = (window.THEME && THEME.assets) || {};
+  // One place knows where assets live; a relative path here breaks on every route but the root.
+  function P(p) { return window.PATHS ? PATHS.url(p) : p; }
   const img = {};
   const status = {};
   let loaded = false;
@@ -19,9 +21,9 @@ window.ART = (function () {
       i.onerror = function () {
         if (i.dataset.tried) { status[slot] = 'missing'; return; }
         i.dataset.tried = '1';
-        i.src = 'assets/' + kebab(slot) + '.png';
+        i.src = P('assets/' + kebab(slot) + '.png');
       };
-      i.src = 'assets/' + slot + '.png';
+      i.src = P('assets/' + slot + '.png');
       img[slot] = i;
     });
   }
